@@ -1024,6 +1024,12 @@ declare const _default: {
                     type: string;
                     default: any;
                 };
+                section: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                    inversedBy: string;
+                };
             };
         };
     };
@@ -3076,6 +3082,11 @@ declare const _default: {
                         theme: string;
                     };
                 };
+                content: {
+                    type: string;
+                    default: {};
+                    localized: boolean;
+                };
                 order: {
                     type: string;
                     default: number;
@@ -3129,6 +3140,12 @@ declare const _default: {
                     mappedBy: string;
                 };
                 downloads: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                    mappedBy: string;
+                };
+                cases: {
                     type: string;
                     relation: string;
                     target: string;
