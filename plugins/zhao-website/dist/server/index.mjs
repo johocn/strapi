@@ -36629,10 +36629,15 @@ const llmsTxt = ({ strapi: strapi2 }) => ({
 });
 const INDEXABLE_CTS = [
   { uid: "plugin::zhao-website.article", pathPrefix: "/articles", priority: 0.7, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.product", pathPrefix: "/products", priority: 0.8, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.case", pathPrefix: "/cases", priority: 0.6, imageField: null },
-  { uid: "plugin::zhao-website.tutorial", pathPrefix: "/tutorials", priority: 0.6, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.faq", pathPrefix: "/faqs", priority: 0.5, imageField: null }
+  { uid: "plugin::zhao-website.product", pathPrefix: null, sectionKind: "courses", priority: 0.8, imageField: "coverImage" },
+  { uid: "plugin::zhao-website.case", pathPrefix: null, sectionKind: "cases", priority: 0.6, imageField: null },
+  { uid: "plugin::zhao-website.tutorial", pathPrefix: "/tutorials", priority: 0.6, imageField: "coverImage" }
+];
+const SECTION_KINDS = [
+  { kind: "guides", uid: "plugin::zhao-website.geo-article" },
+  { kind: "blog", uid: "plugin::zhao-website.article" },
+  { kind: "courses", uid: "plugin::zhao-website.product" },
+  { kind: "cases", uid: "plugin::zhao-website.case" }
 ];
 const GEO_TYPE_PREFIX = {
   "geo-article": "/geo-article",
@@ -36649,9 +36654,28 @@ const sitemap = ({ strapi: strapi2 }) => ({
     const urls = [];
     const hreflangEntries = this._buildHreflangEntries(seoConfig2, siteUrl);
     urls.push(this._urlEntry(siteUrl, "/", "1.0", "daily", siteConfig?.updatedAt, void 0, hreflangEntries));
+    const defaultLocale = seoConfig2?.defaultLocale || "zh-CN";
+    const sections = await strapi2.db.query("plugin::zhao-website.section").findMany({
+      where: { site: siteId, status: true, deletedAt: null, locale: defaultLocale },
+      orderBy: { order: "ASC" }
+    });
+    for (const section2 of sections) {
+      if (!section2.slug) continue;
+      urls.push(this._urlEntry(siteUrl, `/${section2.slug}`, "0.8", "weekly", section2.updatedAt));
+      for (const { kind: kind2, uid } of SECTION_KINDS) {
+        if (excludeTypes.includes(uid.split(".").pop())) continue;
+        const filterService = strapi2.plugin("zhao-website").service("content-filter");
+        const where = await filterService.buildWhere(siteId, uid, { section: section2.id });
+        const total = await strapi2.db.query(uid).count({ where });
+        if (total > 0) {
+          urls.push(this._urlEntry(siteUrl, `/${section2.slug}/${kind2}`, "0.6", "weekly", section2.updatedAt));
+        }
+      }
+    }
     for (const ct of INDEXABLE_CTS) {
       if (excludeTypes.includes(ct.uid.split(".").pop())) continue;
       const populate2 = [];
+      if (ct.sectionKind) populate2.push("section");
       if (ct.imageField) populate2.push(ct.imageField);
       const filterService = strapi2.plugin("zhao-website").service("content-filter");
       const where = await filterService.buildWhere(siteId, ct.uid);
@@ -36661,10 +36685,13 @@ const sitemap = ({ strapi: strapi2 }) => ({
         populate: populate2.length > 0 ? populate2 : void 0
       });
       for (const item of items) {
+        if (!item.slug) continue;
+        const path = ct.sectionKind ? item.section?.slug ? `/${item.section.slug}/${ct.sectionKind}/${item.slug}` : null : `${ct.pathPrefix}/${item.slug}`;
+        if (!path) continue;
         const lastmod = item.updatedAt || item.publishedAt;
         const imageUrl = ct.imageField && item[ct.imageField]?.url ? `${siteUrl}${item[ct.imageField].url}` : void 0;
-        const itemHreflang = this._buildItemHreflang(seoConfig2, siteUrl, `${ct.pathPrefix}/${item.slug}`);
-        urls.push(this._urlEntry(siteUrl, `${ct.pathPrefix}/${item.slug}`, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
+        const itemHreflang = ct.sectionKind ? void 0 : this._buildItemHreflang(seoConfig2, siteUrl, path);
+        urls.push(this._urlEntry(siteUrl, path, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
       }
     }
     if (!excludeTypes.includes("geo-article")) {
