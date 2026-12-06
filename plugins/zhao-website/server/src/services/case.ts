@@ -2,15 +2,17 @@ import type { Core } from "@strapi/strapi";
 import { generateUniqueSlug } from "./utils/slug";
 import { applyStatusChange, STATUS, isValidStatus } from "./utils/status";
 import { firstTruthValidate } from "./utils/first-truth-validate";
+import { resolveSectionFilter, getSectionSlug } from "./utils/section-filter";
 
 const UID = "plugin::zhao-website.case";
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async find(siteId: number, query: any = {}) {
-    const { page = 1, pageSize = 20, tag, status, isFeatured, q } = query;
+    const { page = 1, pageSize = 20, tag, status, isFeatured, q, section } = query;
     const extra: any = {};
     if (status) extra.status = status;
     if (isFeatured !== undefined) extra.isFeatured = isFeatured === "true" || isFeatured === true;
+    if (section) extra.section = await resolveSectionFilter(strapi, siteId, section);
 
     const filterService = strapi.plugin("zhao-website").service("content-filter");
     const where = await filterService.buildWhere(siteId, UID, extra);
@@ -116,12 +118,14 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         mentionedEntities: true,
         relatedProducts: true,
         structuredData: true,
+        section: true,
       },
     });
   },
 
   async create(siteId: number, data: any) {
-    const slug = data.slug || await generateUniqueSlug(strapi, UID, siteId, data.title || "untitled");
+    const prefix = await getSectionSlug(strapi, siteId, data.section);
+    const slug = data.slug || await generateUniqueSlug(strapi, UID, siteId, data.title || "untitled", undefined, prefix);
     // 真值校验（warning 级允许）
     const validation = await firstTruthValidate(siteId, data);
     if (validation.hasError) {
@@ -144,8 +148,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       throw e;
     }
     let updateData = { ...data };
+    const prefix = await getSectionSlug(strapi, siteId, data.section ?? existing.section);
     if (data.slug && data.slug !== existing.slug) {
-      updateData.slug = await generateUniqueSlug(strapi, UID, siteId, data.slug, documentId);
+      updateData.slug = await generateUniqueSlug(strapi, UID, siteId, data.slug, documentId, prefix);
     }
     if (data.status && isValidStatus(data.status)) {
       updateData = applyStatusChange(updateData, data.status);
