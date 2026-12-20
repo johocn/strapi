@@ -244,7 +244,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
         const channelIds: any[] = Array.isArray(course?.channelIds) ? course.channelIds : [];
         const pointChannelId = course?.pointChannel?.id ?? course?.pointChannel ?? null;
 
-        let finalChannelId: number | string | null = selectedChannelId ?? pointChannelId;
+        const finalChannelId: number | string | null = selectedChannelId ?? pointChannelId;
 
         // specific 模式：必须从 channelIds 中选
         if (course?.channelScope === "specific" && finalChannelId) {

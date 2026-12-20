@@ -11,6 +11,15 @@ const LEVEL_ORDER: Record<string, number> = {
   professional: 4,
 };
 
+const COURSE_TABLE = "zhao_courses";
+const SITE_COLUMN = "site_document_id";
+/** 租户隔离：取当前站点拥有的课程 documentId 集合 */
+async function listCourseDocIdsForSite(strapi: any, siteDocId?: string): Promise<Set<string>> {
+  if (!siteDocId) return new Set();
+  const rows = await strapi.db.connection(COURSE_TABLE).distinct("document_id").where(SITE_COLUMN, siteDocId);
+  return new Set(rows.map((r: any) => r.document_id).filter(Boolean));
+}
+
 const tagIds = (c: any) => (Array.isArray(c?.tags) ? c.tags.map((t: any) => t?.id?.toString?.() ?? String(t)).filter(Boolean) : []);
 
 const kwSet = (c: any) => {
@@ -19,15 +28,20 @@ const kwSet = (c: any) => {
 };
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
-  /** 课程详情续学：seed=当前课程 */
-  async relatedFor(courseDocumentId: string, limit = 6) {
+  /** 课程详情续学：seed=当前课程（严格按当前站点过滤） */
+  async relatedFor(courseDocumentId: string, limit = 6, siteDocId?: string) {
+    if (!siteDocId) return [];
+    const allowed = await listCourseDocIdsForSite(strapi, siteDocId);
+    if (!allowed.has(courseDocumentId)) return [];
     const seed = await this.findOneCourse(courseDocumentId);
     if (!seed) return [];
-    return this.buildSuggestions([seed], new Set(), limit);
+    return this.buildSuggestions([seed], new Set(), limit, allowed);
   },
 
   /** 学习中心个人续学清单：seed=在学课程（progress<100），否则回退最近报名课程 */
-  async suggestionsFor(userId: number, limit = 6) {
+  async suggestionsFor(userId: number, limit = 6, siteDocId?: string) {
+    if (!siteDocId) return [];
+    const allowed = await listCourseDocIdsForSite(strapi, siteDocId);
     const [enrollments, progresses] = await Promise.all([
       strapi.db.query(ENROLL_UID).findMany({ where: { user: userId, status: "enrolled" }, populate: { course: { select: ["documentId"] } }, limit: 300 }),
       strapi.db.query(PROGRESS_UID).findMany({ where: { user: userId }, populate: { course: { select: ["documentId"] } }, limit: 300 }),
@@ -38,21 +52,21 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       .filter((p: any) => Number(p.progress ?? 0) < 100 && p.course?.documentId)
       .map((p: any) => p.course?.documentId);
 
-    const seedDocIds: string[] = inProgressDocIds.slice(0, 20);
+    const seedDocIds: string[] = inProgressDocIds.slice(0, 20).filter((id: string) => allowed.has(id));
     if (!seedDocIds.length) {
-      seedDocIds.push(...enrollments.map((e: any) => e.course?.documentId).filter(Boolean).slice(0, 20));
+      seedDocIds.push(...enrollments.map((e: any) => e.course?.documentId).filter((id: string) => id && allowed.has(id)).slice(0, 20));
     }
-    if (!seedDocIds.length) return this.fallbackCourses(limit, enrolledDocIds);
+    if (!seedDocIds.length) return this.fallbackCourses(limit, enrolledDocIds, allowed);
 
     const seeds = (await this.findCoursesByIds(seedDocIds)).filter(Boolean);
-    if (!seeds.length) return this.fallbackCourses(limit, enrolledDocIds);
-    return this.buildSuggestions(seeds, enrolledDocIds, limit);
+    if (!seeds.length) return this.fallbackCourses(limit, enrolledDocIds, allowed);
+    return this.buildSuggestions(seeds, enrolledDocIds, limit, allowed);
   },
 
   /***** 引擎核心 *****/
 
-  async buildSuggestions(seeds: any[], excludeDocIds: Set<string>, limit: number) {
-    const candidates = await this.candidatePool(excludeDocIds);
+  async buildSuggestions(seeds: any[], excludeDocIds: Set<string>, limit: number, allowed?: Set<string>) {
+    const candidates = await this.candidatePool(excludeDocIds, allowed);
     const best = new Map<string, any>(); // probeDocId -> {cand, score, seedId, sequenceNext}
     for (const cand of candidates) {
       let bestScore = 0;
@@ -69,7 +83,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       .sort((a: any, b: any) => b.score - a.score)
       .slice(0, limit)
       .map((r: any) => this.toRow(r.cand, r.score, r.sequenceNext, r.seedId));
-    if (!rows.length) rows = this.fallbackCourses(limit, excludeDocIds);
+    if (!rows.length) rows = this.fallbackCourses(limit, excludeDocIds, allowed);
     return rows;
   },
 
@@ -105,39 +119,56 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     return { score, sequenceNext };
   },
 
-  async candidatePool(excludeDocIds: Set<string>) {
+  /** 按 documentId 去重：Strapi draftAndPublish 会同时保留草稿行(publishedAt=null)和发布行，
+   *  db.query 只按 status 过滤会两行都命中，导致同一门课在推荐里重复出现 */
+  dedupeByDocumentId(rows: any[]): any[] {
+    const seen = new Set<string>();
+    const out: any[] = [];
+    for (const c of rows || []) {
+      const key = String(c.documentId);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(c);
+    }
+    return out;
+  },
+
+  async candidatePool(excludeDocIds: Set<string>, allowed?: Set<string>) {
     const all = await strapi.db.query(COURSE_UID).findMany({
-      where: { status: "published" },
+      where: { status: "published", publishedAt: { $notNull: true } },
       populate: { category: true, sequenceTag: true, tags: true },
       limit: 500,
     });
-    return all.filter((c: any) => !excludeDocIds.has(String(c.documentId)));
+    return this.dedupeByDocumentId(all).filter((c: any) => (!allowed || allowed.has(String(c.documentId))) && !excludeDocIds.has(String(c.documentId)));
   },
 
   async findOneCourse(documentId: string) {
-    return strapi.db.query(COURSE_UID).findOne({
-      where: { documentId, status: "published" },
+    const rows = await strapi.db.query(COURSE_UID).findMany({
+      where: { documentId, status: "published", publishedAt: { $notNull: true } },
       populate: { category: true, sequenceTag: true, tags: true },
+      limit: 2,
     });
+    return this.dedupeByDocumentId(rows)[0] || null;
   },
 
   async findCoursesByIds(docIds: string[]) {
     if (!docIds.length) return [];
-    return strapi.db.query(COURSE_UID).findMany({
-      where: { documentId: { $in: docIds }, status: "published" },
+    const rows = await strapi.db.query(COURSE_UID).findMany({
+      where: { documentId: { $in: docIds }, status: "published", publishedAt: { $notNull: true } },
       populate: { category: true, sequenceTag: true, tags: true },
     });
+    return this.dedupeByDocumentId(rows);
   },
 
-  async fallbackCourses(limit: number, excludeDocIds: Set<string>) {
+  async fallbackCourses(limit: number, excludeDocIds: Set<string>, allowed?: Set<string>) {
     const all = await strapi.db.query(COURSE_UID).findMany({
-      where: { status: "published" },
+      where: { status: "published", publishedAt: { $notNull: true } },
       populate: { category: true, sequenceTag: true, tags: true },
       orderBy: { studentCount: "DESC" },
       limit: 100,
     });
-    return all
-      .filter((c: any) => !excludeDocIds.has(String(c.documentId)))
+    return this.dedupeByDocumentId(all)
+      .filter((c: any) => (!allowed || allowed.has(String(c.documentId))) && !excludeDocIds.has(String(c.documentId)))
       .slice(0, limit)
       .map((c: any) => this.toRow(c, 0, false, null));
   },

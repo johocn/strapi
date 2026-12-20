@@ -47,9 +47,18 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
           ctx.body = wrap(result);
           return;
         }
-        // 允许跨渠道访问的分类无需权限检查
+        // 允许跨渠道访问的分类仍必须归属当前站点渠道（禁止跨站泄漏）
         if (ch.channelScope === "specific" && ch.allowCrossChannel === true) {
-          ctx.body = wrap(result);
+          const siteChannelIds: number[] = ctx.state.siteChannelIds || [];
+          const categoryChannelIds = Array.isArray(ch.channelIds) ? ch.channelIds : [];
+          const siteHit = siteChannelIds.length === 0 || categoryChannelIds.some((cid: any) =>
+            siteChannelIds.some((sid: number) => String(sid) === String(cid)));
+          if (siteHit) {
+            ctx.body = wrap(result);
+            return;
+          }
+          ctx.status = 403;
+          ctx.body = { error: "无权访问此分类" };
           return;
         }
         // 指定渠道且不允许跨渠道：检查 mergedChannelIds 交集

@@ -1,5 +1,4 @@
 const fs = require("fs");
-const path = require("path");
 
 const content = `# zhao-third 三方登录插件使用手册
 

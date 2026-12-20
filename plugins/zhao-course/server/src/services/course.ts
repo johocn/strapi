@@ -242,7 +242,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     const page = Number(pagination?.page) || 1;
     const pageSize = Number(pagination?.pageSize) || 25;
 
-    let list: any[] = [];
+    let list: any[];
 
     if (isAdmin) {
       // admin 查询：直接用 db.query 绕过 D&P 机制，查所有 deleted_at IS NULL 的记录
@@ -312,13 +312,21 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
     // 内存中过滤
     let filteredList = list;
+    // 站点硬边界：站点绑定了渠道时，内容必须归属当前站点渠道，
+    // allowCrossChannel 只允许同一站点内跨渠道，不得把其它站点的内容带出来。
+    const siteBound = siteChannelIds.length > 0;
+    const hitSite = (ids: any[]) => ids.some((cid: any) =>
+      siteChannelIds.some((sid: number) => String(sid) === String(cid)));
     if (channelScope?.isGuest) {
       // 游客：mergedChannelIds 退化为 siteChannelIds（无 userChannelIds）
       const guestMergedIds = crossChannelEnabled ? siteChannelIds : siteChannelIds;
       filteredList = list.filter(course => {
         if (course.channelScope === "all") return true;
         if (course.channelScope === null) return true;
-        if (crossChannelEnabled && course.channelScope === "specific" && course.allowCrossChannel === true) return true;
+        if (crossChannelEnabled && course.channelScope === "specific" && course.allowCrossChannel === true) {
+          const ids = Array.isArray(course.channelIds) ? course.channelIds : [];
+          return !siteBound || hitSite(ids);
+        }
         if (course.channelScope === "specific") {
           const courseChannelIds = Array.isArray(course.channelIds) ? course.channelIds : [];
           return courseChannelIds.some((cid: any) => guestMergedIds.some(mid => String(mid) === String(cid)));
@@ -333,7 +341,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       filteredList = list.filter(course => {
         if (course.channelScope === "all") return true;
         if (course.channelScope === null) return true;
-        if (crossChannelEnabled && course.channelScope === "specific" && course.allowCrossChannel === true) return true;
+        if (crossChannelEnabled && course.channelScope === "specific" && course.allowCrossChannel === true) {
+          const ids = Array.isArray(course.channelIds) ? course.channelIds : [];
+          return !siteBound || hitSite(ids);
+        }
         if (course.channelScope === "specific") {
           const courseChannelIds = Array.isArray(course.channelIds) ? course.channelIds : [];
           return courseChannelIds.some((cid: any) => mergedChannelIds.some(mid => String(mid) === String(cid)));

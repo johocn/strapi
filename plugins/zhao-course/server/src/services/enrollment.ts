@@ -175,16 +175,20 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     /**
      * 查询当前用户的所有报名记录
      */
-    async findMyEnrollments(userId: number, filters: any = {}) {
+    async findMyEnrollments(userId: number, filters: any = {}, siteDocId?: string) {
       const where: any = { user: userId };
       if (filters.status) {
         where.status = filters.status;
       }
-      return strapi.db.query(UID).findMany({
+      const rows = await strapi.db.query(UID).findMany({
         where,
         populate: { course: true },
         orderBy: { createdAt: "desc" },
       });
+      if (!siteDocId) return [];
+      const siteRows = await strapi.db.connection("zhao_courses").distinct("document_id").where("site_document_id", siteDocId);
+      const allowed = new Set(siteRows.map((r: any) => r.document_id).filter(Boolean));
+      return rows.filter((r: any) => r.course?.documentId && allowed.has(r.course.documentId));
     },
 
     /**

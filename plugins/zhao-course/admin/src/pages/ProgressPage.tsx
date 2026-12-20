@@ -1,5 +1,4 @@
-﻿import { useState, useEffect } from "react";
-import { useIntl } from "react-intl";
+import { useState, useEffect } from "react";
 import {
   Main,
   Box,
@@ -12,25 +11,18 @@ import {
   Th,
   Td,
   Badge,
-  Searchbar,
-  SearchForm,
   IconButton,
-  Pagination,
   Loader,
 } from "@strapi/design-system";
-import { Pencil, Trash, Eye, ChevronLeft, ChevronRight } from "@strapi/icons";
+import { ChevronLeft, ChevronRight } from "@strapi/icons";
 import { useFetchClient } from "@strapi/strapi/admin";
 
-import { getTranslation } from "../utils/getTranslation";
-
 const ProgressPage = () => {
-  const { formatMessage } = useIntl();
   const { get } = useFetchClient();
   const [courseProgresses, setCourseProgresses] = useState<any[]>([]);
   const [lessonProgresses, setLessonProgresses] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"course" | "lesson">("course");
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<any>({ page: 1, pageSize: 10, total: 0 });
 

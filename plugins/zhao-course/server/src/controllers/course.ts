@@ -95,7 +95,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       // 允许跨渠道访问的课程无需权限检查（需跨渠道功能开启时才生效，与列表层逻辑对齐）
       const crossChannelEnabled = ctx.state.crossChannelEnabled !== false;
       if (crossChannelEnabled && ch.channelScope === "specific" && ch.allowCrossChannel === true) {
-        return true;
+        // 跨渠道只在当前站点绑定的渠道内生效，禁止通过 documentId 直取其它站点课程
+        const siteChannelIds: number[] = ctx.state.siteChannelIds || [];
+        const courseChannelIds = Array.isArray(ch.channelIds) ? ch.channelIds : [];
+        return siteChannelIds.length === 0 || courseChannelIds.some((cid: any) =>
+          siteChannelIds.some((sid: number) => String(sid) === String(cid)));
       }
       // 指定渠道且不允许跨渠道：检查 mergedChannelIds 交集
       if (ch.channelScope === "specific" && ch.allowCrossChannel === false) {

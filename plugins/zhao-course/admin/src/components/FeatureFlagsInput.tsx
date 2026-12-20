@@ -119,7 +119,7 @@ export default function FeatureFlagsInput(props: any) {
               </Flex>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                 <Typography tag="span" variant="pi" textColor="neutral500">
-                  {!!flags[cfg.key] ? "开" : "关"}
+                  {flags[cfg.key] ? "开" : "关"}
                 </Typography>
                 <Switch
                   checked={!!flags[cfg.key]}

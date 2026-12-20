@@ -68,15 +68,23 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     let filteredList = list;
     const isGuest = !channelScope || channelScope.isGuest === true
       || (!channelScope.all && !(channelScope.channelIds?.length));
-    if (!channelScope?.all) {
+    const isAdmin = !!channelScope?.all && !isGuest;
+    // 站点硬边界：站点绑定了渠道时，内容必须归属当前站点渠道。
+    // allowCrossChannel 只允许同一站点内跨渠道，不得把其它站点的内容带出来。
+    // 站点未绑定渠道时保持原逻辑，避免影响尚未配置渠道的历史站点。
+    const siteBound = siteChannelIds.length > 0;
+    const hitSite = (ids: any[]) => ids.some((cid: any) =>
+      siteChannelIds.some((sid: number) => String(sid) === String(cid)));
+    if (!isAdmin) {
       // mergedChannelIds 计算：游客退化为 siteChannelIds
       const effectiveMergedIds = isGuest ? siteChannelIds : mergedChannelIds;
       filteredList = list.filter((category: any) => {
         if (category.channelScope === "all") return true;
         if (category.channelScope === null) return true;
         if (category.channelScope === "specific") {
-          if (crossChannelEnabled && category.allowCrossChannel === true) return true;
           const categoryChannelIds = category.channelIds || [];
+          if (siteBound && !hitSite(categoryChannelIds)) return false;
+          if (crossChannelEnabled && category.allowCrossChannel === true) return true;
           return categoryChannelIds.some((cid: any) =>
             effectiveMergedIds.some((mid: number) => String(mid) === String(cid))
           );

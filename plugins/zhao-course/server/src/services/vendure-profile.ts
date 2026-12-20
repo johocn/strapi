@@ -28,7 +28,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       body: JSON.stringify(body),
     });
     const authToken = res.headers.get("vendure-auth-token");
-    let json: any = null;
+    let json: any;
     try { json = await res.json(); } catch { json = null; }
     return { status: res.status, authToken, json };
   }

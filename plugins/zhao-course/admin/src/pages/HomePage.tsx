@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
 import {
   Main,
@@ -16,7 +15,6 @@ import { Grid } from "@strapi/design-system";
 import { Book, Key, Star, Play } from "@strapi/icons";
 import { useFetchClient } from "@strapi/strapi/admin";
 
-import { getTranslation } from "../utils/getTranslation";
 import { PLUGIN_ID } from "../pluginId";
 
 interface DashboardStats {
@@ -27,7 +25,6 @@ interface DashboardStats {
 }
 
 const HomePage = () => {
-  const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const { get } = useFetchClient();
   const [stats, setStats] = useState<DashboardStats>({

@@ -194,11 +194,15 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     return { pointsEarned: pointsToEarn, claimed: true, detail };
   },
 
-  async getUserProgresses(userId: number) {
-    return strapi.db.query(UID).findMany({
+  async getUserProgresses(userId: number, siteDocId?: string) {
+    const rows = await strapi.db.query(UID).findMany({
       where: { user: userId },
       populate: { course: true },
     });
+    if (!siteDocId) return [];
+    const siteRows = await strapi.db.connection("zhao_courses").distinct("document_id").where("site_document_id", siteDocId);
+    const allowed = new Set(siteRows.map((r: any) => r.document_id).filter(Boolean));
+    return rows.filter((r: any) => r.course?.documentId && allowed.has(r.course.documentId));
   },
 
   async runActivationReminderScan() {

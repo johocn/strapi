@@ -76,7 +76,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       if (!userId) {
         ctx.status = 401; ctx.body = { error: "用户未登录" }; return;
       }
-      ctx.body = wrapList(await strapi.plugin("zhao-course").service("course-progress").getUserProgresses(userId));
+      ctx.body = wrapList(await strapi.plugin("zhao-course").service("course-progress").getUserProgresses(userId, ctx.state?.siteDocumentId));
     } catch (err) {
       ctx.status = (err as any).status || 400; ctx.body = { error: (err as Error).message }; return;
     }
