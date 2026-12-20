@@ -29,6 +29,38 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     lines.push("## Pages");
 
+    // 板块入口：板块首页 + 有内容的列表页（与前台路由一致）
+    const sections = await strapi.db.query("plugin::zhao-website.section").findMany({
+      where: { site: siteId, status: true, deletedAt: null, locale: "zh-CN" },
+      orderBy: { order: "ASC" },
+    });
+    if (sections.length > 0) {
+      lines.push("", "### Sections");
+      const sectionKinds = [
+        { kind: "guides", uid: "plugin::zhao-website.geo-article", label: "攻略指南" },
+        { kind: "blog", uid: "plugin::zhao-website.article", label: "资讯文章" },
+        { kind: "courses", uid: "plugin::zhao-website.product", label: "课程" },
+        { kind: "cases", uid: "plugin::zhao-website.case", label: "教学案例" },
+      ];
+      for (const s of sections) {
+        if (!s.slug) continue;
+        const updated = s.updatedAt
+          ? ` (updated: ${new Date(s.updatedAt).toISOString().slice(0, 10)})`
+          : "";
+        lines.push(
+          `- [${s.name}](${siteUrl}/${s.slug})${s.description ? `: ${s.description}` : ""}${updated}`
+        );
+        for (const k of sectionKinds) {
+          const where = await filterService.buildWhere(siteId, k.uid, { section: s.id });
+          const total = await strapi.db.query(k.uid).count({ where });
+          if (total > 0) {
+            lines.push(`  - [${s.name} · ${k.label}](${siteUrl}/${s.slug}/${k.kind}): ${total} 条`);
+          }
+        }
+      }
+      lines.push("");
+    }
+
     const articles = await strapi.db.query("plugin::zhao-website.article").findMany({
       where: await filterService.buildWhere(siteId, "plugin::zhao-website.article"),
       limit: 100,
@@ -38,12 +70,15 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       lines.push(`- [${a.title}](${siteUrl}/articles/${a.slug}): ${a.excerpt || ""}`);
     }
 
+    // 课程 / 案例详情挂板块，走 /{section}/{courses|cases}/{slug}；无板块时前台无详情页
     const products = await strapi.db.query("plugin::zhao-website.product").findMany({
       where: await filterService.buildWhere(siteId, "plugin::zhao-website.product"),
       limit: 50,
+      populate: ["section"],
     });
     for (const p of products) {
-      lines.push(`- [${p.name}](${siteUrl}/products/${p.slug}): ${p.tagline || ""}`);
+      if (!p.section?.slug) continue;
+      lines.push(`- [${p.name}](${siteUrl}/${p.section.slug}/courses/${p.slug}): ${p.tagline || ""}`);
     }
 
     const tutorials = await strapi.db.query("plugin::zhao-website.tutorial").findMany({
@@ -57,18 +92,16 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const cases = await strapi.db.query("plugin::zhao-website.case").findMany({
       where: await filterService.buildWhere(siteId, "plugin::zhao-website.case"),
       limit: 50,
+      populate: ["section"],
     });
     for (const c of cases) {
-      lines.push(`- [${c.title || c.clientName}](${siteUrl}/cases/${c.slug}): ${c.clientIndustry || ""}`);
+      if (!c.section?.slug) continue;
+      lines.push(
+        `- [${c.title || c.clientName}](${siteUrl}/${c.section.slug}/cases/${c.slug}): ${c.clientIndustry || ""}`
+      );
     }
 
-    const faqs = await strapi.db.query("plugin::zhao-website.faq").findMany({
-      where: await filterService.buildWhere(siteId, "plugin::zhao-website.faq"),
-      limit: 50,
-    });
-    for (const f of faqs) {
-      lines.push(`- [FAQ: ${f.question}](${siteUrl}/faqs/${f.slug})`);
-    }
+    // FAQ 仅在板块页展示，无独立详情页，不在此列出（避免 404 链接）
 
     const compliances = await strapi.db.query("plugin::zhao-website.compliance").findMany({
       where: await filterService.buildWhere(siteId, "plugin::zhao-website.compliance"),
