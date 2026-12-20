@@ -193,8 +193,7 @@ export async function seedTestData(strapi: Core.Strapi): Promise<TestFixtures> {
 
   const userInvites = [invite1, invite2];
 
-  let uc0: any, uc0b: any, uc1: any, uc2: any;
-  uc0 = await db.query("plugin::zhao-channel.user-channel").create({
+  const uc0 = await db.query("plugin::zhao-channel.user-channel").create({
     data: {
       user: users[0].id,
       channel: ch1.id,
@@ -202,7 +201,7 @@ export async function seedTestData(strapi: Core.Strapi): Promise<TestFixtures> {
     },
   });
 
-  uc0b = await db.query("plugin::zhao-channel.user-channel").create({
+  const uc0b = await db.query("plugin::zhao-channel.user-channel").create({
     data: {
       user: users[1].id,
       channel: ch2.id,
@@ -210,7 +209,7 @@ export async function seedTestData(strapi: Core.Strapi): Promise<TestFixtures> {
     },
   });
 
-  uc1 = await db.query("plugin::zhao-channel.user-channel").create({
+  const uc1 = await db.query("plugin::zhao-channel.user-channel").create({
     data: {
       user: users[2].id,
       channel: ch1.id,
@@ -218,7 +217,7 @@ export async function seedTestData(strapi: Core.Strapi): Promise<TestFixtures> {
     },
   });
 
-  uc2 = await db.query("plugin::zhao-channel.user-channel").create({
+  const uc2 = await db.query("plugin::zhao-channel.user-channel").create({
     data: {
       user: users[3].id,
       channel: ch1.id,

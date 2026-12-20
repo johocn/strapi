@@ -108,6 +108,11 @@ export default () => ({
     channelScopeRoute("POST", "/channel-permissions/check", "channel-permission.checkPermission", "channel-permission.set"),
     channelScopeRoute("GET", "/channel-permissions/user/:userId", "channel-permission.getUserChannels", "channel-member.read"),
 
+    // 用户-渠道关联管理（后台渠道权限页）
+    channelScopeRoute("GET", "/user-channels", "channel-permission.listUserChannels", "channel.user-channel.read"),
+    channelScopeRoute("POST", "/user-channels", "channel-permission.assignUserChannel", "channel.user-channel.assign"),
+    channelScopeRoute("DELETE", "/user-channels/:id", "channel-permission.revokeUserChannel", "channel.user-channel.revoke"),
+
     channelScopeRoute("GET", "/user-invites", "user-invite.find", "user-invite.send"),
     channelScopeRoute("GET", "/user-invites/:id", "user-invite.findOne", "user-invite.send"),
     channelScopeRoute("POST", "/user-invites", "user-invite.create", "user-invite.send"),

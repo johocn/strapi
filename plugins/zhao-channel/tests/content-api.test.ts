@@ -12,7 +12,6 @@ import supertest from "supertest";
 let fixtures: TestFixtures;
 let request: supertest.SuperTest<supertest.Test>;
 let ownerToken: string;
-let adminToken: string;
 let userToken: string;
 
 const API = "/api/zhao-channel";
@@ -32,7 +31,7 @@ beforeAll(async () => {
   request = supertest(http.createServer(server.app.callback()));
 
   ownerToken = await signToken(fixtures.users[0].id);
-  adminToken = await signToken(fixtures.users[1].id);
+  await signToken(fixtures.users[1].id);
   userToken = await signToken(fixtures.users[2].id);
 });
 

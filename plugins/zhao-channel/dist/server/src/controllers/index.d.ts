@@ -47,6 +47,9 @@ declare const _default: {
         getUserChannels(ctx: any): Promise<void>;
         getMyChannelTree(ctx: any): Promise<void>;
         batchGrant(ctx: any): Promise<void>;
+        listUserChannels(ctx: any): Promise<void>;
+        assignUserChannel(ctx: any): Promise<void>;
+        revokeUserChannel(ctx: any): Promise<void>;
     };
     "user-invite": ({ strapi }: {
         strapi: import('@strapi/types/dist/core').Strapi;

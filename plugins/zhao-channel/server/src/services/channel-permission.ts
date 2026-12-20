@@ -183,6 +183,36 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     }));
   },
 
+  /** 后台渠道权限页：列出全部用户-渠道关联（含 user/channel 详情） */
+  async listUserChannels() {
+    return strapi.db.query(USER_CHANNEL_UID).findMany({
+      populate: ["user", "channel"],
+      orderBy: { id: "asc" },
+    });
+  },
+
+  /** 后台渠道权限页：给单个用户分配单个渠道（复用 grantChannelsToUser 以同步缓存） */
+  async assignUserChannel(userId: number, channelId: number, grantedBy?: number) {
+    await this.grantChannelsToUser(userId, [channelId], grantedBy || 0);
+    return strapi.db.query(USER_CHANNEL_UID).findOne({
+      where: { user: userId, channel: channelId },
+      populate: ["user", "channel"],
+    });
+  },
+
+  /** 后台渠道权限页：按关联记录 id 撤销（先取 user/channel 再复用 revokeChannelsFromUser 以同步缓存） */
+  async revokeUserChannelById(id: number) {
+    const relation: any = await strapi.db.query(USER_CHANNEL_UID).findOne({
+      where: { id },
+      populate: ["user", "channel"],
+    });
+    if (!relation) return { revoked: 0 };
+    const userId = relation.user?.id || relation.user;
+    const channelId = relation.channel?.id || relation.channel;
+    await this.revokeChannelsFromUser(userId, [channelId]);
+    return { revoked: 1, userId, channelId };
+  },
+
   /**
    * 返回当前用户授权的渠道（含子树扩展，完整字段）
    * 与 getUserChannels 的差异：

@@ -61,6 +61,9 @@ declare const _default: {
             getUserChannels(ctx: any): Promise<void>;
             getMyChannelTree(ctx: any): Promise<void>;
             batchGrant(ctx: any): Promise<void>;
+            listUserChannels(ctx: any): Promise<void>;
+            assignUserChannel(ctx: any): Promise<void>;
+            revokeUserChannel(ctx: any): Promise<void>;
         };
         "user-invite": ({ strapi }: {
             strapi: import('@strapi/types/dist/core').Strapi;
@@ -491,6 +494,17 @@ declare const _default: {
                 id: any;
                 name: any;
             }[]>;
+            listUserChannels(): Promise<any[]>;
+            assignUserChannel(userId: number, channelId: number, grantedBy?: number): Promise<any>;
+            revokeUserChannelById(id: number): Promise<{
+                revoked: number;
+                userId?: undefined;
+                channelId?: undefined;
+            } | {
+                revoked: number;
+                userId: any;
+                channelId: any;
+            }>;
             getMyChannelTree(userId: number): Promise<any[]>;
             getRoleChannels(roleName: string): Promise<{
                 id: any;

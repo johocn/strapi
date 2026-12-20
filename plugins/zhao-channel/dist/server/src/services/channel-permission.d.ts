@@ -29,6 +29,20 @@ declare const _default: ({ strapi }: {
         id: any;
         name: any;
     }[]>;
+    /** 后台渠道权限页：列出全部用户-渠道关联（含 user/channel 详情） */
+    listUserChannels(): Promise<any[]>;
+    /** 后台渠道权限页：给单个用户分配单个渠道（复用 grantChannelsToUser 以同步缓存） */
+    assignUserChannel(userId: number, channelId: number, grantedBy?: number): Promise<any>;
+    /** 后台渠道权限页：按关联记录 id 撤销（先取 user/channel 再复用 revokeChannelsFromUser 以同步缓存） */
+    revokeUserChannelById(id: number): Promise<{
+        revoked: number;
+        userId?: undefined;
+        channelId?: undefined;
+    } | {
+        revoked: number;
+        userId: any;
+        channelId: any;
+    }>;
     /**
      * 返回当前用户授权的渠道（含子树扩展，完整字段）
      * 与 getUserChannels 的差异：

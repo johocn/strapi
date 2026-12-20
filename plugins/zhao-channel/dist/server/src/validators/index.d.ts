@@ -88,5 +88,12 @@ export declare const useInviteSchema: z.ZodObject<{
 export declare const userIdQuerySchema: z.ZodObject<{
     userId: z.ZodCoercedNumber<unknown>;
 }, z.core.$strip>;
+export declare const userChannelAssignSchema: z.ZodObject<{
+    userId: z.ZodNumber;
+    channelId: z.ZodNumber;
+}, z.core.$strip>;
+export declare const userChannelIdParam: z.ZodObject<{
+    id: z.ZodCoercedNumber<unknown>;
+}, z.core.$strip>;
 export declare function validate<T>(schema: z.ZodSchema<T>, data: unknown): T;
 export declare function validateOrThrow<T>(schema: z.ZodSchema<T>, data: unknown, ctx: any): T | null;

@@ -386,6 +386,17 @@ declare const _default: {
             id: any;
             name: any;
         }[]>;
+        listUserChannels(): Promise<any[]>;
+        assignUserChannel(userId: number, channelId: number, grantedBy?: number): Promise<any>;
+        revokeUserChannelById(id: number): Promise<{
+            revoked: number;
+            userId?: undefined;
+            channelId?: undefined;
+        } | {
+            revoked: number;
+            userId: any;
+            channelId: any;
+        }>;
         getMyChannelTree(userId: number): Promise<any[]>;
         getRoleChannels(roleName: string): Promise<{
             id: any;

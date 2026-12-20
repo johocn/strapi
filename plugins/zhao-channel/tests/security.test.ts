@@ -204,7 +204,6 @@ describeDb("安全与异常处理", () => {
     test("getUserAllChannels — 用户不应看到未授权的渠道", async () => {
       const strapi = getStrapi();
       const permService = strapi.plugin("zhao-channel").service("channel-permission");
-      const memberService = strapi.plugin("zhao-channel").service("channel-member");
       const result = await permService.getUserAllChannels(fixtures.users[6].id);
       expect(Array.isArray(result)).toBe(true);
       for (const cid of result) {

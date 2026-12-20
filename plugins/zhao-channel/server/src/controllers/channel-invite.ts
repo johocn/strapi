@@ -1,7 +1,5 @@
 import type { Core } from "@strapi/strapi";
 
-const wrap = (data: any, meta: any = {}) => ({ data, meta });
-
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async join(ctx: any) {
     const userId = ctx.state.user?.id;

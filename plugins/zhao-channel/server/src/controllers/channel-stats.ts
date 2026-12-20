@@ -1,22 +1,6 @@
 import type { Core } from "@strapi/strapi";
 
 const wrap = (data: any, meta: any = {}) => ({ data, meta });
-const wrapList = (result: any) => {
-  if (result && typeof result === "object" && !Array.isArray(result) && "results" in result) {
-    return { data: result.results, meta: { pagination: result.pagination || {} } };
-  }
-  if (result && typeof result === "object" && !Array.isArray(result) && "list" in result) {
-    return { data: result.list, meta: { pagination: result.pagination || {} } };
-  }
-  if (result && typeof result === "object" && !Array.isArray(result) && "data" in result && "pagination" in result) {
-    return { data: result.data, meta: { pagination: result.pagination } };
-  }
-  if (Array.isArray(result)) {
-    return { data: result, meta: {} };
-  }
-  return { data: result, meta: {} };
-};
-
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async getDashboard(ctx: any) {
     try {

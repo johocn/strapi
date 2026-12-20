@@ -19,6 +19,8 @@ const wrapList = (result: any) => {
 import {
   permissionCheckSchema,
   batchGrantSchema,
+  userChannelAssignSchema,
+  userChannelIdParam,
   validateOrThrow,
 } from "../validators";
 
@@ -74,6 +76,42 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       } else {
         ctx.body = wrap(await service.grantChannelsToUser(parsed.targetId, parsed.channelIds, parsed.grantedBy));
       }
+    } catch (e: any) {
+      ctx.status = (e as any).status || 400; ctx.body = { error: e.message, code: e.code };
+    }
+  },
+
+  /** 后台渠道权限页：列出全部用户-渠道关联 */
+  async listUserChannels(ctx) {
+    try {
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      ctx.body = wrapList(await service.listUserChannels());
+    } catch (e: any) {
+      ctx.status = (e as any).status || 400; ctx.body = { error: e.message, code: e.code };
+    }
+  },
+
+  /** 后台渠道权限页：给单个用户分配单个渠道 */
+  async assignUserChannel(ctx) {
+    try {
+      const body = ctx.request.body?.data || ctx.request.body;
+      const parsed = validateOrThrow(userChannelAssignSchema, body, ctx);
+      if (!parsed) return;
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      const grantedBy = ctx.state?.user?.id || 0;
+      ctx.body = wrap(await service.assignUserChannel(parsed.userId, parsed.channelId, grantedBy));
+    } catch (e: any) {
+      ctx.status = (e as any).status || 400; ctx.body = { error: e.message, code: e.code };
+    }
+  },
+
+  /** 后台渠道权限页：按关联记录 id 撤销 */
+  async revokeUserChannel(ctx) {
+    try {
+      const parsed = validateOrThrow(userChannelIdParam, ctx.params, ctx);
+      if (!parsed) return;
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      ctx.body = wrap(await service.revokeUserChannelById(parsed.id));
     } catch (e: any) {
       ctx.status = (e as any).status || 400; ctx.body = { error: e.message, code: e.code };
     }

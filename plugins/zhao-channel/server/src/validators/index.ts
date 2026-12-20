@@ -90,6 +90,16 @@ export const userIdQuerySchema = z.object({
   userId: z.coerce.number().int().positive(),
 });
 
+// 用户-渠道关联管理（后台渠道权限页）
+export const userChannelAssignSchema = z.object({
+  userId: positiveInt,
+  channelId: positiveInt,
+});
+
+export const userChannelIdParam = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
 export function validate<T>(schema: z.ZodSchema<T>, data: unknown): T {
   return schema.parse(data);
 }

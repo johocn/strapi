@@ -5300,6 +5300,13 @@ const useInviteSchema = object({
 const userIdQuerySchema = object({
   userId: number().int().positive()
 });
+const userChannelAssignSchema = object({
+  userId: positiveInt,
+  channelId: positiveInt
+});
+const userChannelIdParam = object({
+  id: number().int().positive()
+});
 function validateOrThrow(schema, data, ctx) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -5909,6 +5916,42 @@ const channelPermission$1 = ({ strapi }) => ({
       ctx.status = e.status || 400;
       ctx.body = { error: e.message, code: e.code };
     }
+  },
+  /** 后台渠道权限页：列出全部用户-渠道关联 */
+  async listUserChannels(ctx) {
+    try {
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      ctx.body = wrapList$1(await service.listUserChannels());
+    } catch (e) {
+      ctx.status = e.status || 400;
+      ctx.body = { error: e.message, code: e.code };
+    }
+  },
+  /** 后台渠道权限页：给单个用户分配单个渠道 */
+  async assignUserChannel(ctx) {
+    try {
+      const body = ctx.request.body?.data || ctx.request.body;
+      const parsed = validateOrThrow(userChannelAssignSchema, body, ctx);
+      if (!parsed) return;
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      const grantedBy = ctx.state?.user?.id || 0;
+      ctx.body = wrap$2(await service.assignUserChannel(parsed.userId, parsed.channelId, grantedBy));
+    } catch (e) {
+      ctx.status = e.status || 400;
+      ctx.body = { error: e.message, code: e.code };
+    }
+  },
+  /** 后台渠道权限页：按关联记录 id 撤销 */
+  async revokeUserChannel(ctx) {
+    try {
+      const parsed = validateOrThrow(userChannelIdParam, ctx.params, ctx);
+      if (!parsed) return;
+      const service = strapi.plugin("zhao-channel").service("channel-permission");
+      ctx.body = wrap$2(await service.revokeUserChannelById(parsed.id));
+    } catch (e) {
+      ctx.status = e.status || 400;
+      ctx.body = { error: e.message, code: e.code };
+    }
   }
 });
 const wrap$1 = (data, meta = {}) => ({ data, meta });
@@ -6298,6 +6341,10 @@ const contentApi = () => ({
     channelScopeRoute("DELETE", "/channel-members/:id", "channel-member.delete", "channel-member.remove"),
     channelScopeRoute("POST", "/channel-permissions/check", "channel-permission.checkPermission", "channel-permission.set"),
     channelScopeRoute("GET", "/channel-permissions/user/:userId", "channel-permission.getUserChannels", "channel-member.read"),
+    // 用户-渠道关联管理（后台渠道权限页）
+    channelScopeRoute("GET", "/user-channels", "channel-permission.listUserChannels", "channel.user-channel.read"),
+    channelScopeRoute("POST", "/user-channels", "channel-permission.assignUserChannel", "channel.user-channel.assign"),
+    channelScopeRoute("DELETE", "/user-channels/:id", "channel-permission.revokeUserChannel", "channel.user-channel.revoke"),
     channelScopeRoute("GET", "/user-invites", "user-invite.find", "user-invite.send"),
     channelScopeRoute("GET", "/user-invites/:id", "user-invite.findOne", "user-invite.send"),
     channelScopeRoute("POST", "/user-invites", "user-invite.create", "user-invite.send"),
@@ -7548,6 +7595,33 @@ const channelPermission = ({ strapi }) => ({
       id: uc.channel?.id || uc.channel,
       name: uc.channel?.name
     }));
+  },
+  /** 后台渠道权限页：列出全部用户-渠道关联（含 user/channel 详情） */
+  async listUserChannels() {
+    return strapi.db.query(USER_CHANNEL_UID).findMany({
+      populate: ["user", "channel"],
+      orderBy: { id: "asc" }
+    });
+  },
+  /** 后台渠道权限页：给单个用户分配单个渠道（复用 grantChannelsToUser 以同步缓存） */
+  async assignUserChannel(userId, channelId, grantedBy) {
+    await this.grantChannelsToUser(userId, [channelId], grantedBy || 0);
+    return strapi.db.query(USER_CHANNEL_UID).findOne({
+      where: { user: userId, channel: channelId },
+      populate: ["user", "channel"]
+    });
+  },
+  /** 后台渠道权限页：按关联记录 id 撤销（先取 user/channel 再复用 revokeChannelsFromUser 以同步缓存） */
+  async revokeUserChannelById(id) {
+    const relation = await strapi.db.query(USER_CHANNEL_UID).findOne({
+      where: { id },
+      populate: ["user", "channel"]
+    });
+    if (!relation) return { revoked: 0 };
+    const userId = relation.user?.id || relation.user;
+    const channelId = relation.channel?.id || relation.channel;
+    await this.revokeChannelsFromUser(userId, [channelId]);
+    return { revoked: 1, userId, channelId };
   },
   /**
    * 返回当前用户授权的渠道（含子树扩展，完整字段）
