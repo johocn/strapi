@@ -1,5 +1,3 @@
-import type { Core } from "@strapi/strapi";
-
 const SHIPMENT_UID = "plugin::zhao-logistics.tracking-shipment";
 const SUBSCRIPTION_UID = "plugin::zhao-logistics.subscription";
 

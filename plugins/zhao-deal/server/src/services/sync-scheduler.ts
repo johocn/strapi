@@ -38,7 +38,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
      * 对到期的平台触发优惠券 + 产品同步（候选机制，结果进入 pending 等待人工审核）
      */
     async run() {
-      let platforms: any[] = [];
+      let platforms: any[];
       try {
         platforms = await strapi.documents(PLATFORM_UID).findMany({
           filters: { syncEnabled: true, syncMode: { $in: ["scheduled", "both"] } },

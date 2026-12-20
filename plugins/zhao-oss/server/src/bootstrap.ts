@@ -236,10 +236,31 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
 
   if (!isTest) logger.info("[zhao-oss] Upload lifecycle hooks registered successfully");
 
+  // 媒体签名密钥缺失时启动即报 error（不阻断启动），运行时签发/校验一律拒绝
+  if (!isTest) {
+    const signSecret = String(process.env.ZHAO_MEDIA_SIGN_SECRET || "").trim();
+    if (signSecret.length < 32) {
+      logger.error(
+        "[zhao-oss] ZHAO_MEDIA_SIGN_SECRET 未配置或长度不足 32：媒体播放签名已禁用（签发/校验均拒绝）"
+      );
+    }
+  }
+
   // 3.4 注册静态文件中间件（处理 /static/* 请求，映射到 public 目录）
   // 本地开发环境无 nginx，由 Strapi 直接服务 /static/* 路径下的静态文件
+  const PROTECTED_STATIC_EXT =
+    /\.(mp4|m3u8|ts|webm|mov|mkv|mp3|m4a|aac|wav|flac|ogg|pdf)$/i;
   strapi.server.use(async (ctx: any, next: any) => {
     if ((ctx.method === "GET" || ctx.method === "HEAD") && ctx.path.startsWith("/static/")) {
+      // 受保护媒体（视频/音频/PDF）禁止直接命中，必须走 /media/stream 验签
+      if (PROTECTED_STATIC_EXT.test(ctx.path)) {
+        ctx.status = 403;
+        ctx.body = {
+          code: "MEDIA_FORBIDDEN",
+          message: "受保护媒体请通过签名播放接口访问",
+        };
+        return;
+      }
       const publicDir = strapi.dirs.static.public;
       const relativePath = decodeURIComponent(ctx.path.slice("/static".length));
       const filePath = path.resolve(publicDir, "." + relativePath);

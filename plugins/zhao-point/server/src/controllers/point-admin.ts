@@ -21,7 +21,27 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
   // 获取 channel-scope 服务的通用工具
   const scopeSvc = () => strapi.plugin("zhao-auth")?.service("channel-scope");
-  // 读取 ctx.state.channelScope
+  // 后台严格租户隔离：把 ctx.state.channelScope 收窄为「当前站点渠道 ∩ 用户渠道」。
+  // C 端接口不走本 controller，不受影响（保留 allowCrossChannel 跨渠道兑换）。
+  // - admin（scope.all）也按站点渠道收窄：运营后台切换租户后只看当前租户数据。
+  // - 站点渠道为空：intersected=[]，buildChannelFilter 生成 [-1] 永假条件，返回空。
+  // - 无 siteDocumentId 或解析失败：降级为原 channelScope（兼容旧调用/避免服务异常导致后台不可用）。
+  const awaitSiteScope = async (ctx: any): Promise<void> => {
+    const siteDocId = ctx.state?.siteDocumentId;
+    if (!siteDocId) return;
+    try {
+      const svc = strapi.plugin("zhao-common")?.service("site-config");
+      if (!svc?.getAvailableChannels) return;
+      const channels = await svc.getAvailableChannels(siteDocId);
+      const siteIds = (channels || []).map((c: any) => c.id).filter((id: any) => typeof id === "number");
+      const base = ctx.state.channelScope;
+      const baseIds = base && !base.all && Array.isArray(base.channelIds) ? base.channelIds : null;
+      const intersected = baseIds === null ? siteIds : siteIds.filter((id: number) => baseIds.includes(id));
+      ctx.state.channelScope = { all: false, channelIds: intersected };
+    } catch (e) {
+      // 解析失败保持原 scope
+    }
+  };
   const getScope = (ctx: any) => ctx.state?.channelScope;
   // 构造 channel 过滤条件（field 为关系字段名）
   const channelFilter = (ctx: any, field: string): Record<string, any> | null => {
@@ -261,6 +281,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /point-records
   async findRecords(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { page = "1", pageSize = "20", userId, action, type, startDate, endDate } = ctx.query;
       // 渠道范围过滤
       const extraWhere: Record<string, any> = {};
@@ -281,6 +302,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /point-records/:documentId
   async findOneRecord(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const record = await strapi.plugin("zhao-point").service("point").findRecordByDocumentId(documentId);
       if (!record) { ctx.status = 404; ctx.body = { error: "记录不存在" }; return; }
@@ -354,6 +376,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /point-records/statistics
   async getRecordStats(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { userId } = ctx.query;
       if (userId) {
         const stats = await strapi.plugin("zhao-point").service("point").getStatistics(userId);
@@ -371,6 +394,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /point-redemptions
   async findRedemptions(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { page = "1", pageSize = "20", status, userId, deliveryType, startDate, endDate } = ctx.query;
       const extraWhere: Record<string, any> = {};
       const cf = channelFilter(ctx, "channel");
@@ -390,6 +414,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /point-redemptions/:documentId
   async findOneRedemption(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const record = await strapi.plugin("zhao-point").service("redemption").getRedemption(documentId);
       if (!record) { ctx.status = 404; ctx.body = { error: "兑换记录不存在" }; return; }
@@ -407,6 +432,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // PUT /point-redemptions/:documentId
   async updateRedemption(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const operatorId = getUserId(ctx);
       const body = ctx.request.body?.data || ctx.request.body;
@@ -432,6 +458,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /products
   async findProducts(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { status, deliveryType, name, page = "1", pageSize = "20" } = ctx.query;
       const extraWhere: Record<string, any> = {};
       const cf = channelFilter(ctx, "channel");
@@ -450,6 +477,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /products/:documentId
   async findOneProduct(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const product = await strapi.plugin("zhao-point").service("redemption").getProduct(documentId);
       if (!product) { ctx.status = 404; ctx.body = { error: "商品不存在" }; return; }
@@ -485,6 +513,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // PUT /products/:documentId
   async updateProduct(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const body = ctx.request.body?.data || ctx.request.body;
       // 先查目标商品，校验渠道归属
@@ -511,6 +540,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // DELETE /products/:documentId
   async deleteProduct(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       // 先查目标商品，校验渠道归属
       const existing = await strapi.plugin("zhao-point").service("redemption").getProduct(documentId);
@@ -529,6 +559,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // POST /products/:documentId/stock
   async adjustStock(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const body = ctx.request.body?.data || ctx.request.body;
       const { delta } = body;
@@ -550,6 +581,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
   async findPickupLocations(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const LOCATION_UID = "plugin::zhao-point.pickup-location";
       const { status, page, pageSize } = ctx.query;
       const where: any = { deletedAt: null };
@@ -575,6 +607,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
   async findOnePickupLocation(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const LOCATION_UID = "plugin::zhao-point.pickup-location";
       const { documentId } = ctx.params;
       const location = await strapi.db.query(LOCATION_UID).findOne({
@@ -632,6 +665,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
   async updatePickupLocation(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const LOCATION_UID = "plugin::zhao-point.pickup-location";
       const { documentId } = ctx.params;
       const body = ctx.request.body?.data || ctx.request.body;
@@ -678,6 +712,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
   async deletePickupLocation(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const LOCATION_UID = "plugin::zhao-point.pickup-location";
       const { documentId } = ctx.params;
       // 先查目标记录，校验渠道归属
@@ -724,6 +759,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /verifications
   async findVerifications(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { page = "1", pageSize = "20", verifierId, verifiedUserId, channelId, direction, status, method, startDate, endDate } = ctx.query;
       const extraWhere: Record<string, any> = {};
       const cf = channelFilter(ctx, "channel");
@@ -742,6 +778,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /verifications/:documentId
   async findOneVerification(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { documentId } = ctx.params;
       const record = await strapi.plugin("zhao-point").service("point").findVerificationByDocumentId(documentId);
       if (!record) { ctx.status = 404; ctx.body = { error: "核销记录不存在" }; return; }
@@ -759,6 +796,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   // GET /verifications/stats
   async getVerificationStats(ctx: any) {
     try {
+      await awaitSiteScope(ctx);
       const { channelId } = ctx.query;
       const stats = await strapi.plugin("zhao-point").service("verification").getVerificationStats(channelId);
       ctx.body = stats;

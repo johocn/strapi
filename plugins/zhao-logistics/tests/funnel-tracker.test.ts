@@ -14,7 +14,7 @@ jest.mock("../server/src/services/funnel-tracker", () => {
 
     return {
       async track(siteId: number, event: any) {
-        const funnel = await strapi.db.query(FUNNEL_UID).findOne({ where: { site: siteId, isActive: true } });
+        await strapi.db.query(FUNNEL_UID).findOne({ where: { site: siteId, isActive: true } });
         await strapi.db.query(EVENT_UID).create({
           data: { site: siteId, eventName: event.eventName, step: 1, visitorId: event.visitorId, occurredAt: expect.any(String) },
         });

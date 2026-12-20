@@ -1,8 +1,6 @@
 import type { Core } from "@strapi/strapi";
 
 const REFERRAL_UID = "plugin::zhao-logistics.referral";
-const QUOTE_REQUEST_UID = "plugin::zhao-logistics.quote-request";
-const INTENT_ORDER_UID = "plugin::zhao-logistics.intent-order";
 
 export interface ReferralStats {
   totalReferrals: number;

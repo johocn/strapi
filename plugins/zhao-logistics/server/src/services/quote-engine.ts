@@ -2,7 +2,6 @@ import type { Core } from "@strapi/strapi";
 import { Parser } from "expr-eval";
 
 const RULE_UID = "plugin::zhao-logistics.quote-price-rule";
-const FORMULA_UID = "plugin::zhao-logistics.quote-price-formula";
 const REQUEST_UID = "plugin::zhao-logistics.quote-request";
 
 /**

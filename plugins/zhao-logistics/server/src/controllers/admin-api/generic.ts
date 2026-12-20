@@ -1,5 +1,3 @@
-import type { Core } from "@strapi/strapi";
-
 /**
  * 通用 CRUD 控制器工厂
  * 按 serviceName 动态分发到对应 service

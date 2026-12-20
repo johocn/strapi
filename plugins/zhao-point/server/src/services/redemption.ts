@@ -125,9 +125,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     pageSize?: number;
     userId?: string | number;
     siteId?: string;
+    siteDocumentId?: string;
     extraWhere?: Record<string, any>;
   }) => {
-    const { status, deliveryType, name, page = 1, pageSize = 20, userId, siteId, extraWhere } = filters || {};
+    const { status, deliveryType, name, page = 1, pageSize = 20, userId, siteId, siteDocumentId, extraWhere } = filters || {};
     const where: any = { deletedAt: null, status: status || "on_shelf" };
     if (deliveryType) where.deliveryType = deliveryType;
     if (name) where.name = { $containsi: name };
@@ -135,8 +136,15 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       Object.assign(where, extraWhere);
     }
 
-    // 使用 zhao-common available channels（site ∪ user）过滤
-    if (userId && siteId) {
+    // 租户隔离：优先按站点 documentId 解析本站点渠道，严格只显示本租户商品
+    // 注意：getAvailableChannels 只接受 site-config 的 documentId，传数字 siteId 会解析为空导致过滤失效
+    if (siteDocumentId) {
+      const availableChannels = await strapi.plugin("zhao-common").service("site-config").getAvailableChannels(siteDocumentId);
+      const siteChannelIds = availableChannels.map((c: any) => c.id).filter(Boolean);
+      // 站点渠道为空时不允许返回任何商品，避免跨租户泄漏
+      where.channel = { $in: siteChannelIds.length > 0 ? siteChannelIds : [-1] };
+    } else if (userId && siteId) {
+      // 兼容旧调用：siteId 为 documentId 的情况
       const availableChannels = await strapi.plugin("zhao-common").service("site-config").getAvailableChannels(siteId, userId);
       const channelIds = availableChannels.map((c: any) => c.id).filter(Boolean);
 
@@ -146,7 +154,6 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
           { allowCrossChannel: true },
         ];
       } else {
-        // 用户与站点皆无渠道，仅看跨渠道商品
         where.allowCrossChannel = true;
       }
     } else if (userId) {
@@ -184,7 +191,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     return { records, total, page, pageSize };
   };
 
-  const getProduct = async (id: string | number, userId?: string | number) => {
+  const getProduct = async (id: string | number, userId?: string | number, siteDocumentId?: string) => {
     const where: any = { deletedAt: null };
     // 支持 documentId 查询
     if (typeof id === 'string' && isNaN(Number(id))) {
@@ -207,8 +214,20 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       },
     });
 
+    // 租户隔离：有 siteDocumentId 时严格校验商品是否属于本站点渠道
+    if (siteDocumentId && product) {
+      const availableChannels = await strapi.plugin("zhao-common").service("site-config").getAvailableChannels(siteDocumentId);
+      const siteChannelIds = availableChannels.map((c: any) => c.id).filter(Boolean);
+      const productChannelId = product.channel?.id || product.channel;
+      if (!productChannelId || !siteChannelIds.includes(Number(productChannelId))) {
+        return null;
+      }
+    }
+
     // 如果传入了 userId，检查商品可见性
-    if (userId && product) {
+    // 注意：已按 siteDocumentId 做过站点渠道校验时，无需再叠加 channel_members 校验
+    // （该表与 user_channels 并存，很多租户用户只在 user_channels 中，会误杀正常访问）
+    if (userId && product && !siteDocumentId) {
       if (product.allowCrossChannel) {
         return product;
       }

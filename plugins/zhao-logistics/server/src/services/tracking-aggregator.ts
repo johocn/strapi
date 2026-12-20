@@ -3,7 +3,6 @@ import { getProvider, type ProviderConfig, type ExternalTrackingNode } from "./p
 
 const SHIPMENT_UID = "plugin::zhao-logistics.tracking-shipment";
 const NODE_UID = "plugin::zhao-logistics.tracking-node";
-const PROVIDER_UID = "plugin::zhao-logistics.tracking-provider";
 
 /**
  * 追踪查询结果

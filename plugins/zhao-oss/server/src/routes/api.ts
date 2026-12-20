@@ -23,6 +23,8 @@ export default () => ({
     apiRoute("GET", "/sync/status/:fileId", "api-controller.getSyncStatus", "oss.read"),
     apiRoute("GET", "/media/:fileId/references", "api-controller.getReferences", "oss.read"),
     apiRoute("DELETE", "/media/:fileId", "api-controller.deleteMedia", "oss.delete"),
+    apiRoute("POST", "/media/:fileId/rename", "api-controller.renameMedia", "oss.upload"),
+    apiRoute("POST", "/media/:fileId/move", "api-controller.moveMedia", "oss.upload"),
     // 媒体鉴权播放：签发需登录；流式交付由签名+过期时间校验（<video> 无法带 Authorization 头）
     {
       method: "POST",

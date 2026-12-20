@@ -52,7 +52,6 @@ describe("SyncScheduler", () => {
 
   it("run() shouldRunNow 返回 true 时调用 syncPlatformData 两次并返回 processed=1", async () => {
     // 构造 shouldRunNow 返回 true：lastRun 为 epoch 0，syncCron 设为每分钟
-    const now = new Date();
     const epoch = new Date(0);
     const get = jest.fn().mockResolvedValue(epoch.toISOString());
     const set = jest.fn();

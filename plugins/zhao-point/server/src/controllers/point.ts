@@ -324,6 +324,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     try {
       const userId = ctx.state.user?.id;
       const siteId = ctx.state?.siteId;
+      const siteDocumentId = ctx.state?.siteDocumentId;
       const { status, deliveryType, page, pageSize } = ctx.query;
       const result = await strapi.plugin("zhao-point").service("redemption").getProducts({
         status: status || "on_shelf",
@@ -332,6 +333,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
         pageSize: pageSize ? parseInt(pageSize) : 20,
         userId,
         siteId,
+        siteDocumentId,
       });
       ctx.body = wrapList(result);
     } catch (e: any) {
@@ -344,7 +346,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     try {
       const { id } = ctx.params;
       const userId = ctx.state.user?.id;
-      const product = await strapi.plugin("zhao-point").service("redemption").getProduct(id, userId);
+      const siteDocumentId = ctx.state?.siteDocumentId;
+      const product = await strapi.plugin("zhao-point").service("redemption").getProduct(id, userId, siteDocumentId);
       if (!product) {
         ctx.status = 404;
         ctx.body = { error: "商品不存在" };

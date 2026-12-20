@@ -19,16 +19,26 @@ const TTL_SEC = 30 * 60; // 30 分钟
 /** 需要走鉴权代理的本地目录前缀 */
 const PROTECTED_PREFIXES = ["/static", "/uploads"];
 
-function getSecret(): string {
-  return process.env.ZHAO_MEDIA_SIGN_SECRET || "zhao-media-sign-v1";
+/** 生产必须显式配置随机密钥；缺失或过短时拒绝签发/校验，禁止回落到任何内置默认值 */
+const MIN_SECRET_LENGTH = 32;
+
+function getSecret(): string | null {
+  const secret = String(process.env.ZHAO_MEDIA_SIGN_SECRET || "").trim();
+  return secret.length >= MIN_SECRET_LENGTH ? secret : null;
 }
 
-function sign(pathStr: string, exp: number): string {
-  return crypto.createHmac("sha256", getSecret()).update(`${pathStr}:${exp}`).digest("hex");
+function sign(pathStr: string, exp: number): string | null {
+  const secret = getSecret();
+  if (!secret) return null;
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${pathStr}:${exp}`)
+    .digest("hex");
 }
 
 function verifySig(pathStr: string, exp: number, sig: string): boolean {
   const expected = sign(pathStr, exp);
+  if (!expected) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(sig || "");
   if (a.length !== b.length) return false;
@@ -90,6 +100,14 @@ export default ({ strapi }: { strapi: Core.Strapi }): MediaStream => {
 
   const mediaStream: MediaStream = {
     async issueStreamUrl(input: string): Promise<string> {
+      if (!getSecret()) {
+        logger.error(
+          "[zhao-oss] ZHAO_MEDIA_SIGN_SECRET 未配置或长度不足 32，拒绝签发媒体播放令牌"
+        );
+        const error: any = new Error("媒体播放鉴权未配置");
+        error.status = 503;
+        throw error;
+      }
       try {
         const publicDir: string = strapi.dirs.static.public;
         const urlPath = toUrlPath(input);
@@ -101,7 +119,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): MediaStream => {
         }
 
         const exp = Math.floor(Date.now() / 1000) + TTL_SEC;
-        const sig = sign(urlPath, exp);
+        const sig = sign(urlPath, exp) as string;
         const q = `path=${encodeURIComponent(urlPath)}&exp=${exp}&sig=${sig}`;
         return `${STREAM_ROUTE}?${q}`;
       } catch (err) {

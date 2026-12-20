@@ -68,6 +68,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         fileSize,
         folderInput: body?.folder || "/general",
         folderIdInput: body?.folderId,
+        uploader: ctx.state?.user?.id ?? ctx.user?.id ?? null,
+        siteId: ctx.state?.siteId ?? null,
       });
 
       ctx.body = wrap(result);
@@ -90,12 +92,14 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   async mediaList(ctx: any) {
     try {
-      const { page = 1, pageSize = 20, folderPath, mime, search, sort = "createdAt:desc" } = ctx.query;
+      const { page = 1, pageSize = 20, folderPath, mime, search, sort = "createdAt:desc", mineOnly } = ctx.query;
       const user = ctx.state?.user || ctx.user || null;
       const mediaService = strapi.plugin("zhao-oss").service("media-service");
       ctx.body = wrapList(await mediaService.listFiles({
         page: parseInt(page), pageSize: parseInt(pageSize), folderPath, mime, search, sort,
         user,
+        siteId: ctx.state?.siteId ?? null,
+        mineOnly: mineOnly === "true" || mineOnly === true || mineOnly === "1",
       }));
     } catch (e: any) {
       ctx.status = (e as any).status || 400; ctx.body = { error: e.message };
@@ -149,6 +153,52 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     }
   },
 
+  async renameMedia(ctx: any) {
+    try {
+      const { fileId } = ctx.params;
+      const parsedId = parseInt(fileId, 10);
+      if (isNaN(parsedId)) { ctx.status = 400; ctx.body = { error: "Invalid fileId" }; return; }
+
+      const mediaService = strapi.plugin("zhao-oss").service("media-service");
+      const file = await mediaService.findFileById(parsedId);
+      if (!file) { ctx.status = 404; ctx.body = { error: "File not found" }; return; }
+
+      const user = ctx.state?.user || ctx.user;
+      if (!(await mediaService.canDeleteFile(parsedId, user))) {
+        ctx.status = 403; ctx.body = { error: "无权修改此媒体文件" }; return;
+      }
+
+      const body = ctx.request.body?.data || ctx.request.body || {};
+      const result = await mediaService.renameFile(parsedId, body.name);
+      ctx.body = wrap({ success: true, ...result });
+    } catch (e: any) {
+      ctx.status = (e as any).status || 400; ctx.body = { error: e.message };
+    }
+  },
+
+  async moveMedia(ctx: any) {
+    try {
+      const { fileId } = ctx.params;
+      const parsedId = parseInt(fileId, 10);
+      if (isNaN(parsedId)) { ctx.status = 400; ctx.body = { error: "Invalid fileId" }; return; }
+
+      const mediaService = strapi.plugin("zhao-oss").service("media-service");
+      const file = await mediaService.findFileById(parsedId);
+      if (!file) { ctx.status = 404; ctx.body = { error: "File not found" }; return; }
+
+      const user = ctx.state?.user || ctx.user;
+      if (!(await mediaService.canDeleteFile(parsedId, user))) {
+        ctx.status = 403; ctx.body = { error: "无权移动此媒体文件" }; return;
+      }
+
+      const body = ctx.request.body?.data || ctx.request.body || {};
+      const result = await mediaService.moveFile(parsedId, body.folderId ?? null);
+      ctx.body = wrap({ success: true, ...result });
+    } catch (e: any) {
+      ctx.status = (e as any).status || 400; ctx.body = { error: e.message };
+    }
+  },
+
   async getReferences(ctx: any) {
     try {
       const { fileId } = ctx.params;
@@ -161,10 +211,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       const file = await mediaService.findFileById(parsedId);
       if (!file) { ctx.status = 404; ctx.body = { error: "File not found" }; return; }
 
-      const user = ctx.state?.user || ctx.user;
-      const canAccess = await mediaService.canDeleteFile(parsedId, user);
-      if (!canAccess) { ctx.status = 403; ctx.body = { error: "无权查看此文件的引用信息" }; return; }
-
+      // 查看不做创建者过滤：同租户内所有文件引用信息可见（增删改仍按创建者校验）
       const references = await mediaService.checkReferences(parsedId);
 
       ctx.body = {

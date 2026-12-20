@@ -242,6 +242,7 @@ export interface UploadResult {
     ossUrl: string | null;
     localUrl: string;
     ossStatus: "success" | "pending";
+    uploaderId?: number | null;
   };
 }
 
@@ -424,7 +425,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     let width: number | null = null;
     let height: number | null = null;
-    let formats: Record<string, any> = {};
+    const formats: Record<string, any> = {};
     if (rule.mime.startsWith("image/")) {
       try {
         const metadata = await sharp(fileBuffer).metadata();
@@ -475,7 +476,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         url: ossUrl || localUrl,
         previewUrl: null,
         provider: providerName,
-        provider_metadata: { ossUrl, localUrl, ossStatus },
+        provider_metadata: { ossUrl, localUrl, ossStatus, uploaderId: uploader ?? null },
         folder: folderRecord?.id || null,
         folderPath: strapiFolderPath,
       },
@@ -498,14 +499,13 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     // 写入 media-meta 租户关联（如果提供了 siteId）
     if (siteId) {
       try {
-        await strapi.db.query("plugin::zhao-oss.media-meta").create({
+        const meta = await strapi.db.query("plugin::zhao-oss.media-meta").create({
           data: {
-            site: siteId,
             file: uploadFile.id,
             fileId: uploadFile.id,
             folder: folderRecord?.id || null,
             category: category || "general",
-            uploader: uploader || null,
+            uploader: null, // up_users.id 与 admin::user 外键不兼容，创建人改存 provider_metadata.uploaderId
             originalFilename: originalName,
             mimeType,
             fileSize,
@@ -513,6 +513,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
             isPublic: true,
           },
         });
+        // Strapi v5 relation 传裸数字 siteId 不会写 site_id 列，改用原生 SQL 直写（数字 id）
+        await strapi.db.connection("zhao_oss_media_metas")
+          .where({ id: meta.id })
+          .update({ site_id: Number(siteId) });
       } catch (metaErr) {
         strapi.log.warn(`[zhao-oss] Failed to create media-meta: ${(metaErr as Error).message}`);
       }
@@ -529,13 +533,42 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       size: fileSize,
       provider: providerName,
       folderPath: strapiFolderPath,
-      provider_metadata: { ossUrl, localUrl, ossStatus },
+      provider_metadata: { ossUrl, localUrl, ossStatus, uploaderId: uploader ?? null },
     };
   },
 
   /**
-   * 检查用户是否有权删除指定文件
-   * 规则：admin / channel-admin 可删除任何文件，其他用户只能删除自己创建的文件
+   * 媒体库管理角色：这些角色拥有 oss.read/upload/delete 权限，
+   * 被授权管理本租户（站点）内的全部媒体文件，包括无上传者标记的历史文件。
+   * 普通 user 仍只能管理自己上传的文件。
+   */
+  MEDIA_MANAGER_ROLES: [
+    "admin", "unit-admin", "channel-admin",
+    "plugin-manager", "system-manager", "system-editor",
+    "studio-manager", "studio-editor",
+    "website-manager", "website-editor",
+    "course-manager", "course-editor",
+  ],
+
+  /** 判断用户是否为本租户媒体管理角色 */
+  isMediaManager(user: any): boolean {
+    const userRoles = (user?.roles || []).map((r: any) => {
+      if (typeof r === "string") return String(r).toLowerCase();
+      if (r?.type) return String(r.type).toLowerCase();
+      if (r?.name) return String(r.name).toLowerCase();
+      return null;
+    }).filter(Boolean);
+    const zhaoRoles = (Array.isArray(user?.zhaoRoles) ? user.zhaoRoles : [])
+      .map((r: any) => String(r).toLowerCase());
+    return [...userRoles, ...zhaoRoles].some((r) => this.MEDIA_MANAGER_ROLES.includes(r));
+  },
+
+  /**
+   * 检查用户是否有权管理（删除/重命名/移动）指定文件
+   * 规则：
+   *  - admin / 媒体管理角色（unit-admin、channel-admin 等有 oss 权限者）：可管理全部文件（含历史无主文件）
+   *  - 普通用户：仅能管理自己上传的文件（uploaderId = up_users.id）
+   * 创建人存于 provider_metadata.uploaderId（up_users.id）——files.created_by_id 外键指向 admin_users，不能复用。
    */
   async canDeleteFile(fileId: number, user: any): Promise<boolean> {
     const file = await strapi.db.query(FILE_UID).findOne({
@@ -543,19 +576,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     });
 
     if (!file) return false;
+    if (this.isMediaManager(user)) return true;
 
-    const userRoles = (user?.roles || []).map((r: any) => {
-      if (typeof r === "string") return r;
-      if (r?.type) return r.type;
-      if (r?.name) return r.name;
-      return null;
-    }).filter(Boolean);
-
-    const isAdmin = userRoles.includes("admin");
-    const isChannelAdmin = userRoles.includes("channel-admin");
-    const isOwner = file.createdBy === user?.id || file.created_by === user?.id;
-
-    return isAdmin || isChannelAdmin || isOwner;
+    const uploaderId = file.provider_metadata?.uploaderId;
+    return uploaderId != null && Number(uploaderId) === Number(user?.id);
   },
 
   /**
@@ -615,7 +639,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   /**
    * 文件列表查询（分页 + 过滤）
-   * 管理员以上角色不过滤 createdBy，其他用户自动添加 createdBy 过滤
+   * 查看不做创建者过滤：同租户内所有文件可见（增删改仍按创建者校验）
    */
   async listFiles(params: {
     page: number;
@@ -625,10 +649,36 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     search?: string;
     sort?: string;
     user?: any;
+    siteId?: number | null;
+    mineOnly?: boolean;
   }): Promise<{ list: any[]; pagination: { page: number; pageSize: number; total: number; pageCount: number } }> {
-    const { page, pageSize, folderPath, mime, search, sort = "createdAt:desc", user } = params;
+    const { page, pageSize, folderPath, mime, search, sort = "createdAt:desc", user, siteId, mineOnly } = params;
 
     const where: Record<string, unknown> = {};
+
+    // 站点隔离：新上传文件在 media-meta.site 有归属，仅本站可见；
+    // 存量文件无 media-meta 记录（历史全局共用）视为公共，保持两站可见，避免历史素材丢失。
+    if (siteId != null) {
+      try {
+        // 用原生 SQL 直接读 site_id 列（避免 Strapi relation populate 语义歧义）
+        const metaRows = await strapi.db.connection("zhao_oss_media_metas").select("file_id", "site_id");
+        const ownedFileIds = new Set<number>();
+        const metaFileIds = new Set<number>();
+        for (const m of metaRows as any[]) {
+          if (!m.file_id) continue;
+          metaFileIds.add(Number(m.file_id));
+          if (Number(m.site_id) === Number(siteId)) ownedFileIds.add(Number(m.file_id));
+        }
+        // 无归属的历史文件（不在任何 media-meta 中）对本站可见
+        const allFiles = await strapi.db.query(FILE_UID).findMany({ select: ["id"], limit: 100000 });
+        const legacyFileIds = (allFiles as any[]).map((f) => Number(f.id)).filter((id) => !metaFileIds.has(id));
+        const allowedIds = Array.from(new Set([...ownedFileIds, ...legacyFileIds]));
+        where.id = allowedIds.length ? { $in: allowedIds } : { $in: [-1] };
+      } catch (e) {
+        // 隔离查询失败时 fail-closed：返回空，避免跨租户串数据
+        where.id = { $in: [-1] };
+      }
+    }
     let effectiveFolderPath = folderPath;
     if (folderPath && !isNumericPath(folderPath)) {
       effectiveFolderPath = await this.resolveHumanPathToNumericPath(folderPath);
@@ -648,17 +698,22 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     if (mime) where.mime = { $contains: mime };
     if (search) where.name = { $containsi: search };
 
-    // 权限过滤：非管理员只能看自己上传的文件
-    if (user) {
-      const userRoles = (user.roles || []).map((r: any) => {
-        if (typeof r === "string") return r;
-        if (r?.type) return r.type;
-        if (r?.name) return r.name;
-        return null;
-      }).filter(Boolean);
-      const isAdmin = userRoles.some((r: string) => ["admin", "channel-admin", "plugin-admin"].includes(r));
-      if (!isAdmin) {
-        where.createdBy = user.id;
+    // "只看我上传的"开关：普通用户按 provider_metadata.uploaderId 过滤；
+    // 管理角色若开启此开关，同样按 uploaderId 过滤（用于快速定位自己上传的文件）。
+    if (mineOnly && user?.id != null) {
+      const myFileRows = await strapi.db.query(FILE_UID).findMany({
+        select: ["id", "provider_metadata"],
+        limit: 100000,
+      });
+      const myIds = (myFileRows as any[])
+        .filter((f) => Number(f.provider_metadata?.uploaderId) === Number(user.id))
+        .map((f) => Number(f.id));
+      // 与租户过滤的 id 集合取交集
+      if (where.id && Array.isArray((where.id as any)?.$in)) {
+        const siteIds = new Set<number>((where.id as any).$in);
+        where.id = { $in: myIds.filter((id) => siteIds.has(id)) };
+      } else {
+        where.id = myIds.length ? { $in: myIds } : { $in: [-1] };
       }
     }
 
@@ -689,6 +744,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         createdAt: f.createdAt,
         updatedAt: f.updatedAt,
         createdBy: f.createdBy,
+        // 前端据此精确显示"删除/重命名/移动"按钮，避免前后端权限判断不一致
+        canManage: this.isMediaManager(user) || (
+          user?.id != null &&
+          Number(f.provider_metadata?.uploaderId) === Number(user.id)
+        ),
       })),
       pagination: {
         page,
@@ -766,6 +826,63 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
    */
   async findFileById(fileId: number): Promise<any | null> {
     return strapi.db.query(FILE_UID).findOne({ where: { id: fileId } });
+  },
+
+  /**
+   * 重命名文件（仅改显示名 files.name，物理文件与 URL 不变）
+   * 强制保留原扩展名，避免改后缀与魔数不符。
+   */
+  async renameFile(fileId: number, rawName: string): Promise<any> {
+    const file = await strapi.db.query(FILE_UID).findOne({ where: { id: fileId } });
+    if (!file) throw httpError(404, "文件不存在");
+    const name = typeof rawName === "string" ? rawName.trim() : "";
+    if (!name) throw httpError(400, "新文件名不能为空");
+    if (name.length > 200) throw httpError(400, "文件名不能超过 200 字符");
+    if (name.includes("/") || name.includes("\\") || /[:*?"<>|]/.test(name)) throw httpError(400, "文件名不能包含 / \\ : * ? \" < > | 等字符");
+    // 保留原扩展名：用户即使输入新后缀也不采纳，防止后缀与内容不符
+    const originalExt = (file.ext || path.extname(file.name || "") || "").toLowerCase();
+    let finalName = name;
+    if (originalExt) {
+      const withoutExt = name.toLowerCase().endsWith(originalExt)
+        ? name.slice(0, name.length - originalExt.length)
+        : name;
+      finalName = `${withoutExt}${originalExt}`;
+    }
+    const updated = await strapi.db.query(FILE_UID).update({
+      where: { id: fileId },
+      data: { name: finalName },
+    });
+    return { id: updated.id, name: updated.name, url: file.url };
+  },
+
+  /**
+   * 移动文件到目标文件夹（仅改 files.folder / files.folderPath 逻辑归组，物理文件与 URL 不变）
+   * folderId 为 null 或 0 表示移到根目录。
+   */
+  async moveFile(fileId: number, folderIdInput: any): Promise<any> {
+    const file = await strapi.db.query(FILE_UID).findOne({ where: { id: fileId } });
+    if (!file) throw httpError(404, "文件不存在");
+
+    let folderRecord: any = null;
+    let folderPath = "/";
+    if (folderIdInput !== null && folderIdInput !== undefined && String(folderIdInput).trim() !== "" && String(folderIdInput).trim() !== "0") {
+      const raw = String(folderIdInput).trim();
+      if (!/^\d+$/.test(raw) || Number(raw) <= 0) throw httpError(400, "目标文件夹 ID 非法");
+      folderRecord = await strapi.db.query(FOLDER_UID).findOne({ where: { id: Number(raw) } });
+      if (!folderRecord) throw httpError(400, "目标文件夹不存在");
+      folderPath = folderRecord.path || "/";
+    }
+
+    const updated = await strapi.db.query(FILE_UID).update({
+      where: { id: fileId },
+      data: { folder: folderRecord?.id || null, folderPath },
+    });
+    return {
+      id: updated.id,
+      folder: folderRecord?.id || null,
+      folderPath,
+      folderName: folderRecord?.name || "根目录",
+    };
   },
 
   /**
