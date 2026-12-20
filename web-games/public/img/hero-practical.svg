@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Plane and transit for practical info">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2447"/>
+      <stop offset="0.55" stop-color="#144272"/>
+      <stop offset="1" stop-color="#205295"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.26" r="0.55">
+      <stop offset="0" stop-color="#64a0d8" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#64a0d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <g fill="#64a0d8" fill-opacity="0.55" transform="translate(1080 320) rotate(-18)">
+    <path d="M0 0 L150 -14 L210 0 L150 14 L0 0 Z"/>
+    <path d="M60 -2 L96 -70 L120 -70 L96 -2 Z"/>
+    <path d="M60 2 L96 70 L120 70 L96 2 Z"/>
+    <path d="M40 0 L70 26 L96 26 L70 0 Z"/>
+  </g>
+  <path d="M0 720 L220 560 L430 690 L640 520 L900 700 L1150 540 L1400 700 L1600 600 L1600 900 L0 900 Z" fill="#0b2447" fill-opacity="0.5"/>
+  <path d="M0 800 L300 660 L560 780 L820 640 L1080 790 L1340 660 L1600 800 L1600 900 L0 900 Z" fill="#0b2447" fill-opacity="0.72"/>
+  <g fill="#eaf4ff">
+    <circle cx="120" cy="80" r="2.5"/><circle cx="300" cy="160" r="2"/><circle cx="520" cy="60" r="3"/>
+    <circle cx="700" cy="140" r="2"/><circle cx="900" cy="90" r="2.5"/><circle cx="1120" cy="180" r="2"/>
+    <circle cx="1320" cy="70" r="3"/><circle cx="1480" cy="150" r="2"/><circle cx="200" cy="300" r="2"/>
+    <circle cx="640" cy="260" r="2.5"/><circle cx="1000" cy="320" r="2"/><circle cx="1400" cy="280" r="2.5"/>
+    <circle cx="420" cy="420" r="2"/><circle cx="820" cy="460" r="2.5"/><circle cx="1240" cy="440" r="2"/>
+    <circle cx="60" cy="520" r="2.5"/><circle cx="560" cy="560" r="2"/>
+  </g>
+</svg>
