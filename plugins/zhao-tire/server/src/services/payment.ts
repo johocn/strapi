@@ -3,7 +3,16 @@ import type { Core } from "@strapi/strapi";
 const PAYMENT_UID = "plugin::zhao-tire.tire-payment";
 const ORDER_UID = "plugin::zhao-tire.tire-order";
 
-const CHANNELS = ["wechat", "store_pay", "pickup_pay", "deposit", "full", "mock"];
+const CHANNELS = [
+  "wechat",
+  "store_pay",
+  "pickup_pay",
+  "cash",
+  "deposit",
+  "full",
+  "mock",
+  "disposal",
+];
 
 const toNumber = (value: unknown, fallback = 0): number => {
   const num = Number(value);
@@ -161,6 +170,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     order: any;
     amount: number;
     channel: string;
+    category?: "package" | "addon" | "overdue" | "disposal" | "other";
     idempotencyKey?: string;
     operatorId?: number | string;
     operatorName?: string;
@@ -197,6 +207,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         orderNo: params.order.orderNo,
         orderId: params.order.id,
         channel,
+        category: params.category || "package",
         amount: params.amount,
         status: "pending",
         idempotencyKey,
@@ -211,6 +222,104 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       return { duplicated: false, payment, pending: true };
     }
     return this.settle(payment.paymentNo, { externalNo: `MANUAL-${payment.paymentNo}` });
+  },
+
+  /**
+   * 逾期费收款（独立流水，可退可对账）
+   * 直接以 paid 落库，订单侧只更新 overdueFeePaid，不混入套餐 paidAmount。
+   */
+  async recordOverdueFee(params: {
+    order: any;
+    amount: number;
+    channel: string;
+    idempotencyKey?: string;
+    operatorId?: number | string;
+    operatorName?: string;
+    note?: string;
+  }) {
+    const channel = CHANNELS.includes(params.channel) ? params.channel : "store_pay";
+    const idempotencyKey =
+      params.idempotencyKey ||
+      `overdue:${params.order.orderNo}:${params.amount}:${params.operatorId || 0}`;
+
+    const existing: any = await strapi.db.query(PAYMENT_UID).findOne({
+      where: { idempotencyKey },
+    });
+    if (existing) return { duplicated: true, payment: existing };
+
+    if (params.amount <= 0) throwErr("AMOUNT_INVALID", 400, "收款金额必须大于 0");
+    const payable = toNumber(params.order.overdueFeePayable);
+    const paid = toNumber(params.order.overdueFeePaid);
+    const remaining = Math.max(0, payable - paid);
+    if (params.amount > remaining) {
+      throwErr("AMOUNT_EXCEEDED", 400, "逾期费收款超过未结金额", {
+        remaining,
+        amount: params.amount,
+      });
+    }
+
+    const paidAt = new Date().toISOString();
+    const payment: any = await strapi.db.query(PAYMENT_UID).create({
+      data: {
+        paymentNo: generatePaymentNo(),
+        orderNo: params.order.orderNo,
+        orderId: params.order.id,
+        channel,
+        category: "overdue",
+        amount: params.amount,
+        status: "paid",
+        idempotencyKey,
+        provider: "manual",
+        operatorName: params.operatorName || null,
+        operator: params.operatorId || null,
+        paidAt,
+        externalNo: `MANUAL-${Date.now()}`,
+        note: params.note || "逾期费收款",
+      },
+    });
+
+    return { duplicated: false, payment };
+  },
+
+  /** 处置所得抵扣流水（内部记账，不涉及真实收款） */
+  async recordOffset(params: {
+    order: any;
+    amount: number;
+    feeType: "order" | "overdue";
+    idempotencyKey?: string;
+    operatorId?: number | string;
+    operatorName?: string;
+    note?: string;
+  }) {
+    const idempotencyKey =
+      params.idempotencyKey ||
+      `offset:${params.order.orderNo}:${params.feeType}:${params.amount}`;
+
+    const existing: any = await strapi.db.query(PAYMENT_UID).findOne({
+      where: { idempotencyKey },
+    });
+    if (existing) return existing;
+
+    if (params.amount <= 0) throwErr("AMOUNT_INVALID", 400, "抵扣金额必须大于 0");
+
+    return strapi.db.query(PAYMENT_UID).create({
+      data: {
+        paymentNo: generatePaymentNo(),
+        orderNo: params.order.orderNo,
+        orderId: params.order.id,
+        channel: "disposal",
+        category: "disposal",
+        amount: params.amount,
+        status: "paid",
+        idempotencyKey,
+        provider: "disposal",
+        operatorName: params.operatorName || null,
+        operator: params.operatorId || null,
+        paidAt: new Date().toISOString(),
+        externalNo: `DISPOSAL-${Date.now()}`,
+        note: params.note || "处置所得抵扣",
+      },
+    });
   },
 
   async list(query: { page?: number; pageSize?: number; status?: string; orderNo?: string; channel?: string }) {
@@ -281,9 +390,6 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     }
 
     const paid = toNumber(order.paidAmount);
-    if (amount > paid) {
-      throwErr("REFUND_EXCEEDED", 400, "退款金额超过已收金额", { paid });
-    }
 
     let sourcePayment: any = null;
     if (params.sourcePaymentNo) {
@@ -301,7 +407,69 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       }
     }
 
+    // 逾期费走独立流水：退款只回滚逾期费已收，不影响套餐已收金额
+    const isOverdue = String(sourcePayment?.category || "") === "overdue";
+    if (isOverdue) {
+      const overduePaid = toNumber(order.overdueFeePaid);
+      if (amount > overduePaid) {
+        throwErr("REFUND_EXCEEDED", 400, "退款金额超过逾期费已收金额", {
+          overduePaid,
+        });
+      }
+      const refundedAt = new Date().toISOString();
+      const payment = await strapi.db.query(PAYMENT_UID).create({
+        data: {
+          paymentNo: generatePaymentNo(),
+          orderNo: order.orderNo,
+          orderId: order.id,
+          channel: sourcePayment.channel || "store_pay",
+          category: "overdue",
+          amount: -amount,
+          status: "refunded",
+          idempotencyKey,
+          provider: params.provider || "manual",
+          externalNo: String(params.refundNo || "").slice(0, 64) || null,
+          operatorName: params.operatorName || null,
+          operator: params.operatorId || null,
+          refundedAmount: amount,
+          refundNote: params.note || null,
+          paidAt: refundedAt,
+          note: "逾期费退款",
+        },
+      });
+      const sourceRefundedAmount = toNumber(sourcePayment.refundedAmount) + amount;
+      await strapi.db.query(PAYMENT_UID).update({
+        where: { id: sourcePayment.id },
+        data: {
+          refundedAmount: sourceRefundedAmount,
+          status:
+            sourceRefundedAmount >= toNumber(sourcePayment.amount) ? "refunded" : "paid",
+          refundNote: params.note || sourcePayment.refundNote || null,
+        },
+      });
+      const overdueFeePaid = overduePaid - amount;
+      await strapi.db.query(ORDER_UID).update({
+        where: { id: order.id },
+        data: { overdueFeePaid },
+      });
+      return {
+        duplicated: false,
+        payment,
+        sourcePayment: {
+          paymentNo: sourcePayment.paymentNo,
+          refundedAmount: sourceRefundedAmount,
+          status:
+            sourceRefundedAmount >= toNumber(sourcePayment.amount) ? "refunded" : "paid",
+        },
+        order: { orderNo: order.orderNo, overdueFeePaid },
+        rollback: null,
+      };
+    }
+
     const total = toNumber(order.amountTotal);
+    if (amount > paid) {
+      throwErr("REFUND_EXCEEDED", 400, "退款金额超过已收金额", { paid });
+    }
     const paidAmount = paid - amount;
     const paymentStatus =
       paidAmount <= 0 ? "unpaid" : paidAmount >= total ? "paid" : "deposit_paid";

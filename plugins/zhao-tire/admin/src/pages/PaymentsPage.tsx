@@ -187,7 +187,6 @@ const PaymentsPage = () => {
 
   useEffect(() => {
     refreshAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const confirmPayment = async (row: PaymentRow) => {

@@ -13,6 +13,7 @@ import {
   MessageOutlined,
   ShoppingCartOutlined,
   TeamOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -84,6 +85,7 @@ export const PermissionProvider = ({
 
 const MENU_ITEMS = [
   { key: "orders", icon: <ShoppingCartOutlined />, label: "订单管理" },
+  { key: "overdue", icon: <WarningOutlined />, label: "逾期处置", fullOnly: true },
   { key: "inventory", icon: <DatabaseOutlined />, label: "仓储库存", storageOnly: true },
   {
     key: "payments",

@@ -13,6 +13,8 @@ import referral from "./referral";
 import payment from "./payment";
 import pay from "./pay";
 import wechatPay from "./wechat-pay";
+import overdue from "./overdue";
+import agreement from "./agreement";
 
 export default {
   pricing,
@@ -30,4 +32,6 @@ export default {
   payment,
   pay,
   "wechat-pay": wechatPay,
+  overdue,
+  agreement,
 };

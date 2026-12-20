@@ -109,14 +109,34 @@ declare const _default: {
             canRequestOutbound: boolean;
             createdAt: any;
         }>;
-        renew(orderNo: string, months: number, paymentMethod?: string): Promise<{
+        renew(orderNo: string, months: number, paymentMethod?: string, access?: {
+            phone?: string;
+            ipHash?: string;
+        }): Promise<{
             orderNo: any;
             months: number;
             amount: number;
             previousExpireAt: string;
             expireAt: string;
+            pending: boolean;
+            expectedExpireAt: string;
+            requestedAt: string;
         }>;
-        requestOutbound(orderNo: string, note?: string): Promise<{
+        confirmRenewal(orderNo: string, operatorId?: number, payload?: {
+            index?: number;
+        }): Promise<{
+            orderNo: any;
+            months: number;
+            amount: number;
+            previousExpireAt: string;
+            expireAt: string;
+            confirmedAt: string;
+            index: number;
+        }>;
+        requestOutbound(orderNo: string, note?: string, access?: {
+            phone?: string;
+            ipHash?: string;
+        }): Promise<{
             orderNo: any;
             outboundRequestStatus: string;
             outboundRequestedAt: string;
@@ -148,6 +168,7 @@ declare const _default: {
             photos?: unknown;
             operatorId?: number;
             redemptionCode?: string;
+            paymentMethod?: string;
         }): Promise<{
             orderNo: any;
             status: string;
@@ -461,6 +482,7 @@ declare const _default: {
             order: any;
             amount: number;
             channel: string;
+            category?: "package" | "addon" | "overdue" | "disposal" | "other";
             idempotencyKey?: string;
             operatorId?: number | string;
             operatorName?: string;
@@ -483,6 +505,27 @@ declare const _default: {
             payment: any;
             pending: boolean;
         }>;
+        recordOverdueFee(params: {
+            order: any;
+            amount: number;
+            channel: string;
+            idempotencyKey?: string;
+            operatorId?: number | string;
+            operatorName?: string;
+            note?: string;
+        }): Promise<{
+            duplicated: boolean;
+            payment: any;
+        }>;
+        recordOffset(params: {
+            order: any;
+            amount: number;
+            feeType: "order" | "overdue";
+            idempotencyKey?: string;
+            operatorId?: number | string;
+            operatorName?: string;
+            note?: string;
+        }): Promise<any>;
         list(query: {
             page?: number;
             pageSize?: number;
@@ -515,6 +558,7 @@ declare const _default: {
                 orderNo: any;
                 paidAmount: number;
                 paymentStatus: any;
+                overdueFeePaid?: undefined;
             };
             rollback: any;
             sourcePayment?: undefined;
@@ -528,8 +572,24 @@ declare const _default: {
             };
             order: {
                 orderNo: any;
+                overdueFeePaid: number;
+                paidAmount?: undefined;
+                paymentStatus?: undefined;
+            };
+            rollback: any;
+        } | {
+            duplicated: boolean;
+            payment: any;
+            sourcePayment: {
+                paymentNo: any;
+                refundedAmount: number;
+                status: string;
+            };
+            order: {
+                orderNo: any;
                 paidAmount: number;
                 paymentStatus: string;
+                overdueFeePaid?: undefined;
             };
             rollback: any;
         }>;
@@ -656,6 +716,212 @@ declare const _default: {
             orderNo: any;
             order: any;
             rollback: any;
+        }>;
+    };
+    overdue: ({ strapi }: {
+        strapi: import('@strapi/types/dist/core').Strapi;
+    }) => {
+        quote(order: any, outboundDate?: string): {
+            orderNo: any;
+            status: any;
+            agreementAcceptedAt: any;
+            agreementVersionResolved: string;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            settlement: {
+                quote: import('../utils/overdue-billing').OverdueQuote;
+                feeOriginal: number;
+                waived: number;
+                payable: number;
+                paid: number;
+                overdueUnpaid: number;
+                storageUnpaid: number;
+                totalUnpaid: number;
+            };
+        };
+        getQuote(orderNo: string, outboundDate?: string): Promise<{
+            orderNo: any;
+            status: any;
+            agreementAcceptedAt: any;
+            agreementVersionResolved: string;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            settlement: {
+                quote: import('../utils/overdue-billing').OverdueQuote;
+                feeOriginal: number;
+                waived: number;
+                payable: number;
+                paid: number;
+                overdueUnpaid: number;
+                storageUnpaid: number;
+                totalUnpaid: number;
+            };
+        }>;
+        markOverdue(orderNo: string, actor?: import('./overdue').Actor): Promise<{
+            orderNo: any;
+            status: string;
+            overdueAt: string;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            order: any;
+        }>;
+        settle(orderNo: string, payload?: any, actor?: import('./overdue').Actor): Promise<{
+            duplicated: boolean;
+            orderNo: any;
+            paymentMethod: any;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            settlement: {
+                quote: import('../utils/overdue-billing').OverdueQuote;
+                feeOriginal: number;
+                waived: number;
+                payable: number;
+                paid: number;
+                overdueUnpaid: number;
+                storageUnpaid: number;
+                totalUnpaid: number;
+            };
+            payments: any[];
+        } | {
+            orderNo: any;
+            paymentMethod: string;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            settlement: {
+                paidFee: number;
+                quote: import('../utils/overdue-billing').OverdueQuote;
+                feeOriginal: number;
+                waived: number;
+                payable: number;
+                paid: number;
+                overdueUnpaid: number;
+                storageUnpaid: number;
+                totalUnpaid: number;
+            };
+            payments: {
+                paymentNo: any;
+                amount: any;
+                category: any;
+                channel: any;
+            }[];
+            duplicated?: undefined;
+        }>;
+        deduct(orderNo: string, payload?: any, actor?: import('./overdue').Actor): Promise<{
+            orderNo: any;
+            originalAmount: number;
+            deductedAmount: number;
+            finalAmount: number;
+            records: any[];
+            order: any;
+        }>;
+        sendNotice(orderNo: string, payload?: any, actor?: import('./overdue').Actor, options?: {
+            system?: boolean;
+        }): Promise<{
+            orderNo: any;
+            status: string;
+            order: any;
+            noticeAt?: undefined;
+            noticeDeadline?: undefined;
+            agreementVersion?: undefined;
+            billing?: undefined;
+        } | {
+            orderNo: any;
+            status: string;
+            noticeAt: string;
+            noticeDeadline: string;
+            agreementVersion: string;
+            billing: import('../utils/overdue-billing').OverdueQuote;
+            order: any;
+        }>;
+        toPendingDisposal(orderNo: string, payload?: any, actor?: import('./overdue').Actor, options?: {
+            system?: boolean;
+        }): Promise<{
+            orderNo: any;
+            status: string;
+            pendingDisposalAt: string;
+            order: any;
+        }>;
+        dispose(orderNo: string, payload?: any, actor?: import('./overdue').Actor): Promise<{
+            orderNo: any;
+            status: string;
+            disposedAt: string;
+            disposal: {
+                method: string;
+                amount: number;
+                approver: string;
+                proofIds: number[];
+                agreementVersion: string;
+                remark: string;
+                operatorId: number;
+                operatorName: string;
+                disposedAt: string;
+                holdUntil: string;
+            };
+            settlement: {
+                disposalAmount: number;
+                overdueFeeOriginal: number;
+                overdueFeeWaived: number;
+                overdueFeePayable: number;
+                overdueFeeUnpaid: number;
+                storageUnpaid: number;
+                offsetOverdue: number;
+                offsetStorage: number;
+                offsetTotal: number;
+                holdAmount: number;
+                holdUntil: string;
+                payments: {
+                    paymentNo: any;
+                    amount: any;
+                    category: any;
+                }[];
+            };
+            order: any;
+        }>;
+        findHoldFunds(query?: any): Promise<{
+            data: any[];
+            pagination: {
+                page: number;
+                pageSize: number;
+                total: number;
+                pageCount: number;
+            };
+        }>;
+        claimHoldFund(id: unknown, payload?: any, actor?: import('./overdue').Actor): Promise<{
+            id: any;
+            claimedAmount: number;
+            remaining: number;
+            status: string;
+            order: any;
+        }>;
+        scan(): Promise<{
+            overdue: number;
+            reminders: number;
+            skippedLegacy: number;
+            autoStartDate: string;
+        }>;
+    };
+    agreement: ({ strapi }: {
+        strapi: import('@strapi/types/dist/core').Strapi;
+    }) => {
+        history(): Promise<{
+            agreementVersion: any;
+            agreementHistory: any[];
+        }>;
+        resolveText(version: string): Promise<any>;
+        append(payload?: any, operatorName?: string): Promise<{
+            version: string;
+            entry: {
+                version: string;
+                effectiveAt: any;
+                content: string;
+                note: string;
+                operatorName: string;
+                createdAt: string;
+            };
+            agreementVersion: any;
+            count: number;
+        }>;
+        syncCurrent(): Promise<{
+            appended: boolean;
+            version?: undefined;
+        } | {
+            appended: boolean;
+            version: string;
         }>;
     };
 };

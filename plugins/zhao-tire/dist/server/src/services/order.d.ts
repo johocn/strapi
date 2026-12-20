@@ -85,14 +85,39 @@ declare const _default: ({ strapi }: {
         canRequestOutbound: boolean;
         createdAt: any;
     }>;
-    renew(orderNo: string, months: number, paymentMethod?: string): Promise<{
+    /**
+     * 续费：仅生成“待确认”记录，不延长 expireAt；
+     * 运营后台确认收款（confirmRenewal）后才顺延到期日。
+     */
+    renew(orderNo: string, months: number, paymentMethod?: string, access?: {
+        phone?: string;
+        ipHash?: string;
+    }): Promise<{
         orderNo: any;
         months: number;
         amount: number;
         previousExpireAt: string;
         expireAt: string;
+        pending: boolean;
+        expectedExpireAt: string;
+        requestedAt: string;
     }>;
-    requestOutbound(orderNo: string, note?: string): Promise<{
+    /** 运营后台确认续费收款后顺延 expireAt */
+    confirmRenewal(orderNo: string, operatorId?: number, payload?: {
+        index?: number;
+    }): Promise<{
+        orderNo: any;
+        months: number;
+        amount: number;
+        previousExpireAt: string;
+        expireAt: string;
+        confirmedAt: string;
+        index: number;
+    }>;
+    requestOutbound(orderNo: string, note?: string, access?: {
+        phone?: string;
+        ipHash?: string;
+    }): Promise<{
         orderNo: any;
         outboundRequestStatus: string;
         outboundRequestedAt: string;
@@ -124,6 +149,7 @@ declare const _default: ({ strapi }: {
         photos?: unknown;
         operatorId?: number;
         redemptionCode?: string;
+        paymentMethod?: string;
     }): Promise<{
         orderNo: any;
         status: string;

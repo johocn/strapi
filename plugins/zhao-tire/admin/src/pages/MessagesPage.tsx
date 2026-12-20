@@ -68,6 +68,28 @@ const copyText = async (text: string) => {
 const MessagesPage = () => {
   const api = useTireApi();
 
+  const [stationRows, setStationRows] = useState<any[]>([]);
+  const [stationLoading, setStationLoading] = useState(false);
+  const [stationPage, setStationPage] = useState(1);
+  const [stationTotal, setStationTotal] = useState(0);
+
+  const loadStation = async (nextPage = stationPage) => {
+    setStationLoading(true);
+    try {
+      const result = await api.listStationMessages({
+        page: nextPage,
+        pageSize: 20,
+      });
+      setStationRows(Array.isArray(result?.data) ? result.data : []);
+      setStationTotal(Number(result?.pagination?.total) || 0);
+      setStationPage(nextPage);
+    } catch (error) {
+      message.error(`加载站内信失败：${errorMessage(error)}`);
+    } finally {
+      setStationLoading(false);
+    }
+  };
+
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -135,6 +157,7 @@ const MessagesPage = () => {
 
   useEffect(() => {
     loadTemplates();
+    loadStation(1);
   }, []);
 
   const updateStatus = async (record: any, status: string) => {
@@ -356,6 +379,104 @@ const MessagesPage = () => {
           },
         }}
       />
+
+      <Card
+        title="站内信（逾期提醒走此通道，短信默认关闭）"
+        extra={
+          <Button icon={<ReloadOutlined />} onClick={() => loadStation(stationPage)}>
+            刷新
+          </Button>
+        }
+      >
+        <Table
+          rowKey="id"
+          size="small"
+          loading={stationLoading}
+          dataSource={stationRows}
+          pagination={{
+            current: stationPage,
+            pageSize: 20,
+            total: stationTotal,
+            onChange: (next) => loadStation(next),
+          }}
+          columns={[
+            {
+              title: "级别",
+              dataIndex: "level",
+              width: 90,
+              render: (value: string) => (
+                <Tag
+                  color={
+                    value === "urgent" ? "red" : value === "warning" ? "orange" : "default"
+                  }
+                >
+                  {value === "urgent" ? "紧急" : value === "warning" ? "提醒" : "普通"}
+                </Tag>
+              ),
+            },
+            { title: "标题", dataIndex: "title", width: 200 },
+            {
+              title: "内容",
+              dataIndex: "content",
+              render: (value: string) => (
+                <Tooltip title={value}>
+                  <div
+                    style={{
+                      maxWidth: 420,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {value}
+                  </div>
+                </Tooltip>
+              ),
+            },
+            { title: "订单号", dataIndex: "orderNo", width: 150 },
+            {
+              title: "状态",
+              dataIndex: "status",
+              width: 90,
+              render: (value: string) =>
+                value === "read" ? (
+                  <Tag color="green">已读</Tag>
+                ) : (
+                  <Tag color="orange">未读</Tag>
+                ),
+            },
+            {
+              title: "时间",
+              dataIndex: "createdAt",
+              width: 150,
+              render: (value: string) => dateTimeText(value),
+            },
+            {
+              title: "操作",
+              width: 100,
+              render: (_: any, record: any) =>
+                record.status === "read" ? (
+                  <Text type="secondary">-</Text>
+                ) : (
+                  <Button
+                    size="small"
+                    type="link"
+                    onClick={async () => {
+                      try {
+                        await api.readStationMessage(record.id);
+                        await loadStation(stationPage);
+                      } catch (error) {
+                        message.error(errorMessage(error));
+                      }
+                    }}
+                  >
+                    标记已读
+                  </Button>
+                ),
+            },
+          ]}
+        />
+      </Card>
 
       <Card
         title="模板文案"

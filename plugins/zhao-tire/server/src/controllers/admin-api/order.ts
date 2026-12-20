@@ -145,13 +145,36 @@ export default {
         populate: {
           inboundPhotos: true,
           outboundPhotos: true,
+          noticeProof: true,
+          disposalProof: true,
           storageOperator: true,
+          noticeOperator: true,
+          disposalOperator: true,
         },
       });
       if (!order) {
         throw createError("ORDER_NOT_FOUND", 404, "订单不存在");
       }
-      ctx.body = { data: order };
+      const overdueService: any = strapi
+        .plugin("zhao-tire")
+        .service("overdue");
+      const agreementService: any = strapi
+        .plugin("zhao-tire")
+        .service("agreement");
+      const agreementVersion =
+        String(order.agreementVersionInbound || "").trim() ||
+        String(order.agreementVersionOrder || "").trim();
+      const agreementTextSnapshot = agreementVersion
+        ? await agreementService.resolveText(agreementVersion)
+        : "";
+      ctx.body = {
+        data: {
+          ...order,
+          overdue: overdueService.quote(order),
+          agreementVersionResolved: agreementVersion || null,
+          agreementTextSnapshot,
+        },
+      };
     } catch (error) {
       sendError(ctx, error);
     }
@@ -273,6 +296,7 @@ export default {
         photos: photoIds,
         operatorId: operatorId(ctx),
         redemptionCode: body?.redemptionCode || body?.code || body?.redeemCode,
+        paymentMethod: body?.paymentMethod || body?.method,
       });
     } catch (error) {
       sendError(ctx, error);
@@ -286,6 +310,20 @@ export default {
         order.orderNo,
         readBody(ctx),
         operatorId(ctx)
+      );
+    } catch (error) {
+      sendError(ctx, error);
+    }
+  },
+
+  /** 运营确认续费收款：把待确认续费记录置为 confirmed 并顺延 expireAt */
+  async confirmRenewal(ctx: any) {
+    try {
+      const order = await findOrderById(ctx.params.id);
+      ctx.body = await orderService().confirmRenewal(
+        order.orderNo,
+        operatorId(ctx),
+        readBody(ctx)
       );
     } catch (error) {
       sendError(ctx, error);

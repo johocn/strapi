@@ -1,6 +1,7 @@
 import type { Core } from "@strapi/strapi";
 import { calcPrice } from "./pricing";
 import { createError } from "../utils/errors";
+import { addDays, resolveFreeDays, todayDate } from "../utils/overdue-billing";
 
 const ORDER_UID = "plugin::zhao-tire.tire-order";
 const PACKAGE_UID = "plugin::zhao-tire.tire-package";
@@ -10,7 +11,9 @@ const TIMEZONE = "Asia/Shanghai";
 const DEFAULT_MAX_STORAGE_DATE = "2027-05-01";
 const MAX_ORDER_NO_ATTEMPTS = 3;
 const PHONE_PATTERN = /^1[3-9]\d{9}$/;
-const RENEWABLE_STATUS = ["stored", "pending_outbound"];
+const RENEWABLE_STATUS = ["stored", "pending_outbound", "overdue", "notice"];
+/** 逾期分支仍可取货，出库申请/审核放开到逾期与催告 */
+const OUTBOUND_REQUEST_STATUS = ["stored", "overdue", "notice"];
 
 /** 生成全局唯一的 6 位出库核销码 */
 const generateRedemptionCode = async (
@@ -164,6 +167,27 @@ const requireOrder = async (
   if (!order) {
     throw createError("ORDER_NOT_FOUND", 404, "订单不存在");
   }
+  return order;
+};
+
+const normalizePhone = (value: unknown): string =>
+  String(value || "").replace(/\s+/g, "").trim();
+
+/**
+ * 匿名 content-api 改单（续费/出库申请）的归属校验：
+ * 手机号必填且与订单严格一致；订单不存在与手机号不符统一返回同一文案，避免被枚举。
+ */
+const requireOwnership = async (
+  strapi: Core.Strapi,
+  orderNo: string,
+  phone: unknown
+): Promise<any> => {
+  const input = normalizePhone(phone);
+  const denied = () =>
+    createError("ORDER_ACCESS_DENIED", 403, "订单信息校验失败");
+  if (!PHONE_PATTERN.test(input)) throw denied();
+  const order = await findOrder(strapi, orderNo);
+  if (!order || normalizePhone(order.phone) !== input) throw denied();
   return order;
 };
 
@@ -443,6 +467,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       name: packageDoc.name,
       code: packageDoc.code,
       baseMonths: Number(packageDoc.baseMonths) || 0,
+      freeDays: resolveFreeDays(packageDoc),
       storePrice: Number(packageDoc.storePrice) || 0,
       pickupPrice: Number(packageDoc.pickupPrice) || 0,
       extraMonthPrice: Number(packageDoc.extraMonthPrice) || 0,
@@ -451,6 +476,12 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     };
     const expireAt = expectedReturnDate;
     const now = new Date().toISOString();
+    const agreementVersion = String(config.agreementVersion || "").trim() || undefined;
+    const freeDays = resolveFreeDays(packageDoc);
+    const tireSets = Math.max(
+      1,
+      Math.ceil(Number(payload.tireCount) > 0 ? Number(payload.tireCount) / 4 : 1)
+    );
 
     const timelineEvents: any[] = [
       {
@@ -511,6 +542,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       outboundRequestStatus: "none",
       note: String(payload.note || "").trim() || undefined,
       agreementAcceptedAt: now,
+      agreementVersionOrder: agreementVersion,
+      freeDays,
+      tireSets,
       referralCode: referralCode || undefined,
       referrerPhone,
       isFree,
@@ -690,11 +724,24 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     };
   },
 
-  async renew(orderNo: string, months: number, paymentMethod?: string) {
-    const order = await requireOrder(strapi, orderNo);
+  /**
+   * 续费：仅生成“待确认”记录，不延长 expireAt；
+   * 运营后台确认收款（confirmRenewal）后才顺延到期日。
+   */
+  async renew(
+    orderNo: string,
+    months: number,
+    paymentMethod?: string,
+    access?: { phone?: string; ipHash?: string }
+  ) {
+    const order = await requireOwnership(strapi, orderNo, access?.phone);
     const extendMonths = Number(months);
-    if (!Number.isInteger(extendMonths) || extendMonths < 1) {
-      throw createError("VALIDATION_FAILED", 400, "续费月数不合法");
+    if (
+      !Number.isInteger(extendMonths) ||
+      extendMonths < 1 ||
+      extendMonths > 12
+    ) {
+      throw createError("VALIDATION_FAILED", 400, "续费月数须为 1-12 的整数");
     }
     assertStatus(order, RENEWABLE_STATUS, "当前订单状态不可续费");
 
@@ -710,31 +757,35 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       toDateOnly(order.expireAt) ||
       toDateOnly(order.expectedReturnDate) ||
       todayDateString();
-    const newExpireAt = addMonths(fromDate, extendMonths);
+    const expectedExpireAt = addMonths(fromDate, extendMonths);
+    const requestedAt = new Date().toISOString();
     const renewals = [
       ...(order.renewals || []),
       {
         months: extendMonths,
         amount,
         paymentMethod: paymentMethod || "store_pay",
+        status: "pending",
         paidAt: null,
-        newExpireAt,
-        operatorId: null,
+        requestedAt,
+        expectedExpireAt,
+        source: access?.ipHash ? `anonymous:${access.ipHash}` : "anonymous",
       },
     ];
     const timeline = appendTimeline(
       order,
-      "renewed",
-      `续费 ${extendMonths} 个月，应付 ${amount} 分`
+      "renew_requested",
+      `续费申请 ${extendMonths} 个月，应付 ${amount} 分，待门店确认收款` +
+        (access?.ipHash ? `（IP 摘要 ${access.ipHash}）` : "")
     );
 
     await strapi.db.query(ORDER_UID).update({
       where: { id: order.id },
-      data: { expireAt: newExpireAt, renewals, timeline },
+      data: { renewals, timeline },
     });
 
-    await notifySafely(strapi, "manual", { ...order, expireAt: newExpireAt }, {
-      content: `{name}您好，订单 {orderNo} 已续费 ${extendMonths} 个月，新的到期日为 {expireAt}。`,
+    await notifySafely(strapi, "manual", order, {
+      content: `{name}您好，订单 {orderNo} 已提交续费 ${extendMonths} 个月申请，门店确认收款后到期日顺延。`,
     });
 
     return {
@@ -742,13 +793,98 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       months: extendMonths,
       amount,
       previousExpireAt: fromDate,
-      expireAt: newExpireAt,
+      expireAt: fromDate,
+      pending: true,
+      expectedExpireAt,
+      requestedAt,
     };
   },
 
-  async requestOutbound(orderNo: string, note?: string) {
+  /** 运营后台确认续费收款后顺延 expireAt */
+  async confirmRenewal(
+    orderNo: string,
+    operatorId?: number,
+    payload?: { index?: number }
+  ) {
     const order = await requireOrder(strapi, orderNo);
-    assertStatus(order, ["stored"], "当前订单状态不可申请出库");
+    const renewals = Array.isArray(order.renewals) ? [...order.renewals] : [];
+    const pendingIndexes = renewals
+      .map((item: any, index: number) =>
+        item?.status === "pending" ? index : -1
+      )
+      .filter((index: number) => index >= 0);
+    const index =
+      payload?.index !== undefined && payload?.index !== null
+        ? Number(payload.index)
+        : pendingIndexes[0];
+    if (
+      !Number.isInteger(index) ||
+      index === undefined ||
+      index < 0 ||
+      !renewals[index] ||
+      renewals[index].status !== "pending"
+    ) {
+      throw createError("STATE_INVALID", 400, "没有待确认的续费申请");
+    }
+
+    const record = renewals[index];
+    const extendMonths = Number(record.months);
+    if (
+      !Number.isInteger(extendMonths) ||
+      extendMonths < 1 ||
+      extendMonths > 12
+    ) {
+      throw createError("VALIDATION_FAILED", 400, "续费月数不合法");
+    }
+
+    const fromDate =
+      toDateOnly(order.expireAt) ||
+      toDateOnly(order.expectedReturnDate) ||
+      todayDateString();
+    const expireAt = addMonths(fromDate, extendMonths);
+    const confirmedAt = new Date().toISOString();
+    renewals[index] = {
+      ...record,
+      status: "confirmed",
+      paidAt: confirmedAt,
+      confirmedAt,
+      newExpireAt: expireAt,
+      operatorId: operatorId ?? null,
+    };
+    const timeline = appendTimeline(
+      order,
+      "renewed",
+      `续费确认 ${extendMonths} 个月，收款 ${Number(record.amount) || 0} 分，新到期日 ${expireAt}`,
+      operatorId
+    );
+
+    await strapi.db.query(ORDER_UID).update({
+      where: { id: order.id },
+      data: { expireAt, renewals, timeline },
+    });
+
+    await notifySafely(strapi, "manual", { ...order, expireAt }, {
+      content: `{name}您好，订单 {orderNo} 续费 ${extendMonths} 个月已确认，新的到期日为 {expireAt}。`,
+    });
+
+    return {
+      orderNo: order.orderNo,
+      months: extendMonths,
+      amount: Number(record.amount) || 0,
+      previousExpireAt: fromDate,
+      expireAt,
+      confirmedAt,
+      index,
+    };
+  },
+
+  async requestOutbound(
+    orderNo: string,
+    note?: string,
+    access?: { phone?: string; ipHash?: string }
+  ) {
+    const order = await requireOwnership(strapi, orderNo, access?.phone);
+    assertStatus(order, OUTBOUND_REQUEST_STATUS, "当前订单状态不可申请出库");
     if ((order.outboundRequestStatus || "none") !== "none") {
       throw createError("STATE_INVALID", 400, "出库申请已提交，请等待审核");
     }
@@ -758,7 +894,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const timeline = appendTimeline(
       order,
       "outbound_requested",
-      outboundNote ? `出库申请：${outboundNote}` : "出库申请"
+      (outboundNote ? `出库申请：${outboundNote}` : "出库申请") +
+        (access?.ipHash ? `（IP 摘要 ${access.ipHash}）` : "")
     );
 
     await strapi.db.query(ORDER_UID).update({
@@ -855,6 +992,16 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       `入库完成，仓位 ${locationCode}`,
       payload.operatorId
     );
+    // 免费期从入库日算起；条款版本以入库时点快照，处置判定以此为准
+    const inboundDate = todayDate(new Date(inboundAt));
+    const freeDays =
+      Number(order.freeDays) > 0
+        ? Number(order.freeDays)
+        : resolveFreeDays(order.packageSnapshot || {});
+    const agreementVersionInbound =
+      String(config.agreementVersion || "").trim() ||
+      String(order.agreementVersionOrder || "").trim() ||
+      undefined;
     const data = compact({
       status: "stored",
       inboundAt,
@@ -864,6 +1011,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       storageOperator: payload.operatorId
         ? { id: payload.operatorId }
         : undefined,
+      freeDays,
+      freeUntil: addDays(inboundDate, freeDays),
+      agreementVersionInbound,
       timeline,
     });
 
@@ -902,7 +1052,12 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   async outbound(
     orderNo: string,
-    payload: { photos?: unknown; operatorId?: number; redemptionCode?: string } = {}
+    payload: {
+      photos?: unknown;
+      operatorId?: number;
+      redemptionCode?: string;
+      paymentMethod?: string;
+    } = {}
   ) {
     const order = await requireOrder(strapi, orderNo);
     assertStatus(order, ["pending_outbound"], "当前订单状态不可出库");
@@ -911,26 +1066,23 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       throw createError("STATE_INVALID", 400, "该订单已核销出库，请勿重复操作");
     }
 
-    // 未结清不得出库
-    const total = Number(order.amountTotal) || 0;
-    const paid = Number(order.paidAmount) || 0;
+    // 取货结算：逾期费一次性计算；未结清不得出库
+    const overdueService: any = strapi.plugin("zhao-tire").service("overdue");
+    const settlementResult = await overdueService.settle(orderNo, {
+      paymentMethod: payload.paymentMethod,
+      outboundDate: todayDate(),
+    });
+    const latest = await requireOrder(strapi, orderNo);
+    const total = Number(latest.amountTotal) || 0;
+    const paid = Number(latest.paidAmount) || 0;
     const outstanding = Math.max(0, total - paid);
-    if (order.isFree !== true && outstanding > 0) {
-      // 逾期费口径尚未纳入收银：此处先只统计并留钩子，不阻断出库
-      const snapshot = order.packageSnapshot || {};
-      const expireAt = toDateOnly(order.expireAt) || toDateOnly(order.expectedReturnDate);
-      const overdueDays = expireAt ? Math.max(0, -daysDiff(todayDateString(), expireAt)) : 0;
-      const overdueFee = overdueDays * (Number(snapshot.overdueDayPrice) || 0);
-      if (overdueFee > 0) {
-        strapi.log.warn(
-          `[zhao-tire] order ${orderNo} overdue fee hook: ${overdueDays} day(s), ${overdueFee} fen (not enforced)`
-        );
-      }
+    if (latest.isFree !== true && outstanding > 0) {
       throw createError("PAYMENT_REQUIRED", 400, "订单尚未结清，请先完成收款", {
         amountTotal: total,
         paidAmount: paid,
         outstanding,
-        overdueFee,
+        overdueFee: settlementResult?.billing?.fee || 0,
+        overdueDays: settlementResult?.billing?.days || 0,
       });
     }
 
@@ -983,7 +1135,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   async approveOutbound(orderNo: string, operatorId?: number) {
     const order = await requireOrder(strapi, orderNo);
-    assertStatus(order, ["stored"], "当前订单状态不可审核出库申请");
+    assertStatus(order, OUTBOUND_REQUEST_STATUS, "当前订单状态不可审核出库申请");
     if ((order.outboundRequestStatus || "none") !== "pending") {
       throw createError("STATE_INVALID", 400, "没有待审核的出库申请");
     }
@@ -1010,7 +1162,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   async rejectOutbound(orderNo: string, reason?: string, operatorId?: number) {
     const order = await requireOrder(strapi, orderNo);
-    assertStatus(order, ["stored"], "当前订单状态不可审核出库申请");
+    assertStatus(order, OUTBOUND_REQUEST_STATUS, "当前订单状态不可审核出库申请");
     if ((order.outboundRequestStatus || "none") !== "pending") {
       throw createError("STATE_INVALID", 400, "没有待审核的出库申请");
     }

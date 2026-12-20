@@ -1,5 +1,5 @@
 type Method = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
-type Allow = "read" | "full" | "storage" | "payment";
+type Allow = "read" | "full" | "storage" | "payment" | "overdue" | "deduction" | "disposal";
 
 const adminRoute = (
   method: Method,
@@ -49,6 +49,12 @@ export default () => ({
       "storage"
     ),
     adminRoute("POST", "/orders/:id/payment", "admin-order.payment", "payment"),
+    adminRoute(
+      "POST",
+      "/orders/:id/renew/confirm",
+      "admin-order.confirmRenewal",
+      "full"
+    ),
     adminRoute("POST", "/orders/:id/refund", "admin-order.refund", "full"),
     adminRoute(
       "POST",
@@ -60,6 +66,77 @@ export default () => ({
       "POST",
       "/orders/:id/reject-outbound",
       "admin-order.rejectOutbound",
+      "full"
+    ),
+
+    // 逾期与处置
+    adminRoute("GET", "/orders/:id/overdue", "admin-overdue.quote", "read"),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/settle",
+      "admin-overdue.settle",
+      "payment"
+    ),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/deduct",
+      "admin-overdue.deduct",
+      "deduction"
+    ),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/mark",
+      "admin-overdue.markOverdue",
+      "overdue"
+    ),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/notice",
+      "admin-overdue.notice",
+      "disposal"
+    ),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/pending-disposal",
+      "admin-overdue.pendingDisposal",
+      "disposal"
+    ),
+    adminRoute(
+      "POST",
+      "/orders/:id/overdue/dispose",
+      "admin-overdue.dispose",
+      "disposal"
+    ),
+    adminRoute("POST", "/overdue/scan", "admin-overdue.scan", "disposal"),
+    adminRoute("GET", "/hold-funds", "admin-overdue.holdFunds", "read"),
+    adminRoute(
+      "POST",
+      "/hold-funds/:id/claim",
+      "admin-overdue.claimHold",
+      "disposal"
+    ),
+    adminRoute(
+      "GET",
+      "/station-messages",
+      "admin-overdue.stationMessages",
+      "read"
+    ),
+    adminRoute(
+      "PATCH",
+      "/station-messages/:id/read",
+      "admin-overdue.readStationMessage",
+      "read"
+    ),
+    adminRoute(
+      "GET",
+      "/agreement-history",
+      "admin-overdue.agreementHistory",
+      "full"
+    ),
+    adminRoute(
+      "POST",
+      "/agreement-history",
+      "admin-overdue.appendAgreementVersion",
       "full"
     ),
 

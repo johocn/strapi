@@ -100,6 +100,20 @@ declare const _default: {
     "agreementText": {
       "type": "richtext"
     },
+    "agreementVersion": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "agreementHistory": {
+      "type": "json"
+    },
+    "smsReminderEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "overdueAutoStartDate": {
+      "type": "date"
+    },
     "maxStorageDate": {
       "type": "date"
     },

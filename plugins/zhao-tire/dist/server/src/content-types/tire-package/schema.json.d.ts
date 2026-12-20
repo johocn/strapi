@@ -27,6 +27,9 @@ declare const _default: {
       "type": "integer",
       "default": 6
     },
+    "freeDays": {
+      "type": "integer"
+    },
     "storePrice": {
       "type": "integer"
     },

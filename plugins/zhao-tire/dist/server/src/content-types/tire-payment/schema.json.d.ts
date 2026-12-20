@@ -30,8 +30,13 @@ declare const _default: {
     },
     "channel": {
       "type": "enumeration",
-      "enum": ["wechat", "store_pay", "pickup_pay", "deposit", "full", "mock"],
+      "enum": ["wechat", "store_pay", "pickup_pay", "cash", "deposit", "full", "mock", "disposal"],
       "default": "store_pay"
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": ["package", "addon", "overdue", "disposal", "other"],
+      "default": "package"
     },
     "amount": {
       "type": "integer",

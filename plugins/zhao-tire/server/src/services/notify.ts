@@ -6,6 +6,7 @@ import {
 import { createError } from "../utils/errors";
 
 const SMS_LOG_UID = "plugin::zhao-tire.tire-sms-log";
+const STATION_UID = "plugin::zhao-tire.tire-station-message";
 const CONFIG_UID = "plugin::zhao-tire.tire-config";
 const TIMEZONE_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -124,6 +125,34 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     const content = renderTemplate(template, buildVariables(order, extra));
     const phone = String(order.phone);
+
+    // SMS 提醒默认关闭：不再写入 zhao_tire_sms_logs，改走站内信
+    if (config?.smsReminderEnabled !== true) {
+      const data: any = {
+        type: "manual",
+        level: "info",
+        title: type === "due_7" ? "临期提醒（7 天）" : "临期提醒（3 天）",
+        content,
+        status: "unread",
+        orderNo: order.orderNo || null,
+        orderId: order.id || null,
+        customerPhone: phone,
+        meta: { smsTemplate: type, channel: "station" },
+      };
+      if (order.id) {
+        const existing = await strapi.db.query(STATION_UID).findOne({
+          where: {
+            type: "manual",
+            orderId: order.id,
+            createdAt: { $gte: dayStartIso() },
+          },
+        });
+        if (existing) return { ...existing, duplicated: true, channel: "station" };
+        data.order = { id: order.id };
+      }
+      const station = await strapi.db.query(STATION_UID).create({ data });
+      return { ...station, channel: "station", skippedSms: true };
+    }
 
     if (order.id) {
       const existing = await strapi.db.query(SMS_LOG_UID).findOne({

@@ -101,7 +101,7 @@ declare const _default: {
     },
     "paymentMethod": {
       "type": "enumeration",
-      "enum": ["store_pay", "pickup_pay", "wechat", "deposit", "full"],
+      "enum": ["store_pay", "pickup_pay", "wechat", "cash", "deposit", "full"],
       "default": "store_pay"
     },
     "paymentStatus": {
@@ -135,6 +135,10 @@ declare const _default: {
         "accepted",
         "stored",
         "pending_outbound",
+        "overdue",
+        "notice",
+        "pending_disposal",
+        "disposed",
         "completed",
         "rejected",
         "canceled"
@@ -181,6 +185,98 @@ declare const _default: {
     },
     "agreementAcceptedAt": {
       "type": "datetime"
+    },
+    "agreementVersionOrder": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "agreementVersionInbound": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "freeDays": {
+      "type": "integer",
+      "default": 180
+    },
+    "freeUntil": {
+      "type": "date"
+    },
+    "tireSets": {
+      "type": "integer",
+      "default": 1
+    },
+    "overdueDays": {
+      "type": "integer",
+      "default": 0
+    },
+    "overdueFee": {
+      "type": "integer",
+      "default": 0
+    },
+    "overdueFeePayable": {
+      "type": "integer",
+      "default": 0
+    },
+    "overdueFeeWaived": {
+      "type": "integer",
+      "default": 0
+    },
+    "overdueFeePaid": {
+      "type": "integer",
+      "default": 0
+    },
+    "overdueSettledAt": {
+      "type": "datetime"
+    },
+    "overdueQuote": {
+      "type": "json"
+    },
+    "overdueDeductions": {
+      "type": "json"
+    },
+    "overdueAt": {
+      "type": "datetime"
+    },
+    "noticeAt": {
+      "type": "datetime"
+    },
+    "noticeDeadline": {
+      "type": "date"
+    },
+    "noticeContent": {
+      "type": "text"
+    },
+    "noticeProof": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": ["images"]
+    },
+    "noticeOperator": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "admin::user"
+    },
+    "pendingDisposalAt": {
+      "type": "datetime"
+    },
+    "disposedAt": {
+      "type": "datetime"
+    },
+    "disposal": {
+      "type": "json"
+    },
+    "disposalProof": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": ["images"]
+    },
+    "disposalOperator": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "admin::user"
+    },
+    "settlement": {
+      "type": "json"
     },
     "referralCode": {
       "type": "string",

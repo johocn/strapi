@@ -1,5 +1,7 @@
 import type { Core } from "@strapi/strapi";
 import runExpiryReminder from "./cron/expiry-reminder";
+import runOverdueScan from "./cron/overdue-scan";
+import runIdempotentMigrations from "./migrations";
 import seed from "./seed";
 
 const ADMIN_ROLES = [
@@ -24,16 +26,41 @@ const ALL_ACTIONS = [
   "content.manage",
   "customer.read",
   "sms.manage",
+  "order.overdue",
+  "order.deduction",
+  "order.disposal",
+  "hold.manage",
+  "agreement.manage",
+  "station.read",
 ];
 
 const ROLE_ACTIONS: Record<string, string[]> = {
   "tire-admin": ALL_ACTIONS,
-  "tire-warehouse": ["order.read", "order.inbound", "order.outbound"],
+  "tire-warehouse": [
+    "order.read",
+    "order.inbound",
+    "order.outbound",
+    "order.overdue",
+    "station.read",
+  ],
   // 门店收银：仅查看订单 + 收款登记/确认到账，不含出入库与退款
-  "tire-cashier": ["order.read", "order.payment", "payment.read"],
+  "tire-cashier": [
+    "order.read",
+    "order.payment",
+    "payment.read",
+    "order.overdue",
+    "station.read",
+  ],
 };
 
 const CONFIG_UID = "plugin::zhao-tire.tire-config";
+
+// 运营/仓库/收银都需要上传凭证图片，权限同步时不能把上传能力冲掉
+const UPLOAD_ACTIONS = [
+  "plugin::upload.read",
+  "plugin::upload.assets.create",
+  "plugin::upload.assets.update",
+];
 
 const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
   const logger = strapi.log;
@@ -54,10 +81,31 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
       }
 
       const actions = ROLE_ACTIONS[role.code] || [];
-      await s.admin.services.role.assignPermissions(
-        existing.id,
-        actions.map((uid) => ({ action: `plugin::zhao-tire.${uid}` }))
-      );
+      // 保留该角色已有的非本插件权限（如上传、后台基础权限），避免同步时被整体覆盖
+      const current = await s.db
+        .query("admin::role")
+        .findOne({ where: { code: role.code }, populate: ["permissions"] });
+      const preserved = (current?.permissions || [])
+        .filter((permission: any) => {
+          const action = String(permission?.action || "");
+          return (
+            action &&
+            !action.startsWith("plugin::zhao-tire.") &&
+            !UPLOAD_ACTIONS.includes(action)
+          );
+        })
+        .map((permission: any) => ({
+          action: permission.action,
+          subject: permission.subject ?? null,
+          properties: permission.properties ?? {},
+          conditions: permission.conditions ?? [],
+        }));
+
+      await s.admin.services.role.assignPermissions(existing.id, [
+        ...preserved,
+        ...UPLOAD_ACTIONS.map((action) => ({ action })),
+        ...actions.map((uid) => ({ action: `plugin::zhao-tire.${uid}` })),
+      ]);
       logger.info(
         `[zhao-tire] role permissions synced: ${role.code} (${actions.length})`
       );
@@ -94,6 +142,14 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
     logger.error(`[zhao-tire] unique index init failed: ${err}`);
   }
 
+  // 幂等迁移：补列 / 索引 / 协议历史补录（不触碰订单真实数据）
+  try {
+    await runIdempotentMigrations({ strapi });
+    logger.info("[zhao-tire] idempotent migrations finished");
+  } catch (err) {
+    logger.error(`[zhao-tire] idempotent migrations failed: ${err}`);
+  }
+
   // 每日 09:00（Asia/Shanghai）扫描 7/3 天后到期的在存订单并生成提醒
   try {
     s.cron.add({
@@ -101,8 +157,14 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
         task: runExpiryReminder,
         options: { rule: "0 9 * * *", tz: "Asia/Shanghai" },
       },
+      "tire-overdue-scan": {
+        task: runOverdueScan,
+        options: { rule: "30 9 * * *", tz: "Asia/Shanghai" },
+      },
     });
-    logger.info("[zhao-tire] cron registered: tire-expiry-reminder");
+    logger.info(
+      "[zhao-tire] cron registered: tire-expiry-reminder, tire-overdue-scan"
+    );
   } catch (err) {
     logger.error(`[zhao-tire] cron register failed: ${err}`);
   }

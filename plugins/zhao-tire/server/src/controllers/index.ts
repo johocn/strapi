@@ -13,6 +13,7 @@ import adminContent from "./admin-api/content";
 import adminMe from "./admin-api/me";
 import adminReferral from "./admin-api/referral";
 import adminPayment from "./admin-api/payment";
+import adminOverdue from "./admin-api/overdue";
 
 export default {
   site,
@@ -30,4 +31,5 @@ export default {
   "admin-me": adminMe,
   "admin-referral": adminReferral,
   "admin-payment": adminPayment,
+  "admin-overdue": adminOverdue,
 };

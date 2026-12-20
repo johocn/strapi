@@ -156,6 +156,7 @@ const CatalogPage = () => {
           name: values.name,
           code: values.code,
           baseMonths: Number(values.baseMonths) || 0,
+          freeDays: values.freeDays ? Number(values.freeDays) : null,
           storePrice: yuanToCents(values.storePrice),
           pickupPrice: yuanToCents(values.pickupPrice),
           extraMonthPrice: yuanToCents(values.extraMonthPrice),
@@ -209,6 +210,10 @@ const CatalogPage = () => {
         paymentOnlineEnabled: Boolean(configDraft.paymentOnlineEnabled),
         depositEnabled: Boolean(configDraft.depositEnabled),
         depositRatio: Number(configDraft.depositRatio) || 0,
+        agreementVersion: String(configDraft.agreementVersion || "").trim(),
+        smsReminderEnabled: Boolean(configDraft.smsReminderEnabled),
+        overdueAutoStartDate:
+          String(configDraft.overdueAutoStartDate || "").slice(0, 10) || null,
       });
       setConfig(updated || configDraft);
       setConfigDraft(updated || configDraft);
@@ -600,6 +605,67 @@ const CatalogPage = () => {
         </Space>
       </Card>
 
+      <Card title="协议版本与提醒">
+        <Space size={24} wrap align="center">
+          <Space>
+            <Text>条款版本号</Text>
+            <Input
+              style={{ width: 180 }}
+              placeholder="YYYY.MM.DD-N"
+              value={String(configDraft.agreementVersion || "")}
+              onChange={(event) =>
+                setConfigDraft((prev: any) => ({
+                  ...prev,
+                  agreementVersion: event.target.value,
+                }))
+              }
+            />
+          </Space>
+          <Space>
+            <Text>短信提醒（默认关）</Text>
+            <Switch
+              checked={Boolean(configDraft.smsReminderEnabled)}
+              onChange={(checked) =>
+                setConfigDraft((prev: any) => ({
+                  ...prev,
+                  smsReminderEnabled: checked,
+                }))
+              }
+            />
+          </Space>
+          <Space>
+            <Text>逾期自动推进起始日</Text>
+            <Input
+              type="date"
+              style={{ width: 160 }}
+              value={String(configDraft.overdueAutoStartDate || "").slice(0, 10)}
+              onChange={(event) =>
+                setConfigDraft((prev: any) => ({
+                  ...prev,
+                  overdueAutoStartDate: event.target.value,
+                }))
+              }
+            />
+          </Space>
+          <Button type="primary" loading={savingConfig} onClick={saveConfig}>
+            保存协议配置
+          </Button>
+          <Text type="secondary">
+            历史版本{" "}
+            {Array.isArray(config.agreementHistory)
+              ? config.agreementHistory.length
+              : 0}{" "}
+            条
+          </Text>
+        </Space>
+        <Text type="secondary" style={{ display: "block", marginTop: 8 }}>
+          版本号手工维护，不自动生成；入库时快照版本，老订单不追溯，处置以入库版本为准。
+        </Text>
+        <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+          起始日为空时按当天生效：仅该日期之后入库的订单参与逾期自动推进，更早的老订单只能人工操作。
+        </Text>
+      </Card>
+
       <Modal
         open={!!modalType}
         title={
@@ -636,6 +702,13 @@ const CatalogPage = () => {
               <Space size={16} style={{ display: "flex" }}>
                 <Form.Item name="baseMonths" label="基础月数" style={{ width: 200 }}>
                   <InputNumber min={1} max={60} style={{ width: "100%" }} />
+                </Form.Item>
+                <Form.Item
+                  name="freeDays"
+                  label="免费寄存天数（留空按基础月数×30，默认 180）"
+                  style={{ width: 320 }}
+                >
+                  <InputNumber min={1} max={3650} style={{ width: "100%" }} />
                 </Form.Item>
                 <Form.Item name="sort" label="排序" style={{ width: 160 }}>
                   <InputNumber style={{ width: "100%" }} />

@@ -52,6 +52,7 @@ declare const _default: {
             inbound(ctx: any): Promise<void>;
             outbound(ctx: any): Promise<void>;
             payment(ctx: any): Promise<void>;
+            confirmRenewal(ctx: any): Promise<void>;
             refund(ctx: any): Promise<void>;
             exportExcel(ctx: any): Promise<void>;
         };
@@ -89,6 +90,22 @@ declare const _default: {
             find(ctx: any): Promise<void>;
             confirm(ctx: any): Promise<void>;
         };
+        "admin-overdue": {
+            quote(ctx: any): Promise<void>;
+            settle(ctx: any): Promise<void>;
+            deduct(ctx: any): Promise<void>;
+            markOverdue(ctx: any): Promise<void>;
+            notice(ctx: any): Promise<void>;
+            pendingDisposal(ctx: any): Promise<void>;
+            dispose(ctx: any): Promise<void>;
+            holdFunds(ctx: any): Promise<void>;
+            claimHold(ctx: any): Promise<void>;
+            scan(ctx: any): Promise<void>;
+            stationMessages(ctx: any): Promise<void>;
+            readStationMessage(ctx: any): Promise<void>;
+            agreementHistory(ctx: any): Promise<void>;
+            appendAgreementVersion(ctx: any): Promise<void>;
+        };
     };
     routes: {
         "content-api": {
@@ -109,7 +126,7 @@ declare const _default: {
                     policies: {
                         name: string;
                         config: {
-                            allow: "full" | "payment" | "read" | "storage";
+                            allow: "overdue" | "full" | "disposal" | "payment" | "read" | "storage" | "deduction";
                         };
                     }[];
                 };
@@ -227,14 +244,34 @@ declare const _default: {
                 canRequestOutbound: boolean;
                 createdAt: any;
             }>;
-            renew(orderNo: string, months: number, paymentMethod?: string): Promise<{
+            renew(orderNo: string, months: number, paymentMethod?: string, access?: {
+                phone?: string;
+                ipHash?: string;
+            }): Promise<{
                 orderNo: any;
                 months: number;
                 amount: number;
                 previousExpireAt: string;
                 expireAt: string;
+                pending: boolean;
+                expectedExpireAt: string;
+                requestedAt: string;
             }>;
-            requestOutbound(orderNo: string, note?: string): Promise<{
+            confirmRenewal(orderNo: string, operatorId?: number, payload?: {
+                index?: number;
+            }): Promise<{
+                orderNo: any;
+                months: number;
+                amount: number;
+                previousExpireAt: string;
+                expireAt: string;
+                confirmedAt: string;
+                index: number;
+            }>;
+            requestOutbound(orderNo: string, note?: string, access?: {
+                phone?: string;
+                ipHash?: string;
+            }): Promise<{
                 orderNo: any;
                 outboundRequestStatus: string;
                 outboundRequestedAt: string;
@@ -266,6 +303,7 @@ declare const _default: {
                 photos?: unknown;
                 operatorId?: number;
                 redemptionCode?: string;
+                paymentMethod?: string;
             }): Promise<{
                 orderNo: any;
                 status: string;
@@ -579,6 +617,7 @@ declare const _default: {
                 order: any;
                 amount: number;
                 channel: string;
+                category?: "package" | "addon" | "overdue" | "disposal" | "other";
                 idempotencyKey?: string;
                 operatorId?: number | string;
                 operatorName?: string;
@@ -601,6 +640,27 @@ declare const _default: {
                 payment: any;
                 pending: boolean;
             }>;
+            recordOverdueFee(params: {
+                order: any;
+                amount: number;
+                channel: string;
+                idempotencyKey?: string;
+                operatorId?: number | string;
+                operatorName?: string;
+                note?: string;
+            }): Promise<{
+                duplicated: boolean;
+                payment: any;
+            }>;
+            recordOffset(params: {
+                order: any;
+                amount: number;
+                feeType: "order" | "overdue";
+                idempotencyKey?: string;
+                operatorId?: number | string;
+                operatorName?: string;
+                note?: string;
+            }): Promise<any>;
             list(query: {
                 page?: number;
                 pageSize?: number;
@@ -633,6 +693,7 @@ declare const _default: {
                     orderNo: any;
                     paidAmount: number;
                     paymentStatus: any;
+                    overdueFeePaid?: undefined;
                 };
                 rollback: any;
                 sourcePayment?: undefined;
@@ -646,8 +707,24 @@ declare const _default: {
                 };
                 order: {
                     orderNo: any;
+                    overdueFeePaid: number;
+                    paidAmount?: undefined;
+                    paymentStatus?: undefined;
+                };
+                rollback: any;
+            } | {
+                duplicated: boolean;
+                payment: any;
+                sourcePayment: {
+                    paymentNo: any;
+                    refundedAmount: number;
+                    status: string;
+                };
+                order: {
+                    orderNo: any;
                     paidAmount: number;
                     paymentStatus: string;
+                    overdueFeePaid?: undefined;
                 };
                 rollback: any;
             }>;
@@ -776,6 +853,212 @@ declare const _default: {
                 rollback: any;
             }>;
         };
+        overdue: ({ strapi }: {
+            strapi: import('@strapi/types/dist/core').Strapi;
+        }) => {
+            quote(order: any, outboundDate?: string): {
+                orderNo: any;
+                status: any;
+                agreementAcceptedAt: any;
+                agreementVersionResolved: string;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                settlement: {
+                    quote: import('./utils/overdue-billing').OverdueQuote;
+                    feeOriginal: number;
+                    waived: number;
+                    payable: number;
+                    paid: number;
+                    overdueUnpaid: number;
+                    storageUnpaid: number;
+                    totalUnpaid: number;
+                };
+            };
+            getQuote(orderNo: string, outboundDate?: string): Promise<{
+                orderNo: any;
+                status: any;
+                agreementAcceptedAt: any;
+                agreementVersionResolved: string;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                settlement: {
+                    quote: import('./utils/overdue-billing').OverdueQuote;
+                    feeOriginal: number;
+                    waived: number;
+                    payable: number;
+                    paid: number;
+                    overdueUnpaid: number;
+                    storageUnpaid: number;
+                    totalUnpaid: number;
+                };
+            }>;
+            markOverdue(orderNo: string, actor?: import('./services/overdue').Actor): Promise<{
+                orderNo: any;
+                status: string;
+                overdueAt: string;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                order: any;
+            }>;
+            settle(orderNo: string, payload?: any, actor?: import('./services/overdue').Actor): Promise<{
+                duplicated: boolean;
+                orderNo: any;
+                paymentMethod: any;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                settlement: {
+                    quote: import('./utils/overdue-billing').OverdueQuote;
+                    feeOriginal: number;
+                    waived: number;
+                    payable: number;
+                    paid: number;
+                    overdueUnpaid: number;
+                    storageUnpaid: number;
+                    totalUnpaid: number;
+                };
+                payments: any[];
+            } | {
+                orderNo: any;
+                paymentMethod: string;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                settlement: {
+                    paidFee: number;
+                    quote: import('./utils/overdue-billing').OverdueQuote;
+                    feeOriginal: number;
+                    waived: number;
+                    payable: number;
+                    paid: number;
+                    overdueUnpaid: number;
+                    storageUnpaid: number;
+                    totalUnpaid: number;
+                };
+                payments: {
+                    paymentNo: any;
+                    amount: any;
+                    category: any;
+                    channel: any;
+                }[];
+                duplicated?: undefined;
+            }>;
+            deduct(orderNo: string, payload?: any, actor?: import('./services/overdue').Actor): Promise<{
+                orderNo: any;
+                originalAmount: number;
+                deductedAmount: number;
+                finalAmount: number;
+                records: any[];
+                order: any;
+            }>;
+            sendNotice(orderNo: string, payload?: any, actor?: import('./services/overdue').Actor, options?: {
+                system?: boolean;
+            }): Promise<{
+                orderNo: any;
+                status: string;
+                order: any;
+                noticeAt?: undefined;
+                noticeDeadline?: undefined;
+                agreementVersion?: undefined;
+                billing?: undefined;
+            } | {
+                orderNo: any;
+                status: string;
+                noticeAt: string;
+                noticeDeadline: string;
+                agreementVersion: string;
+                billing: import('./utils/overdue-billing').OverdueQuote;
+                order: any;
+            }>;
+            toPendingDisposal(orderNo: string, payload?: any, actor?: import('./services/overdue').Actor, options?: {
+                system?: boolean;
+            }): Promise<{
+                orderNo: any;
+                status: string;
+                pendingDisposalAt: string;
+                order: any;
+            }>;
+            dispose(orderNo: string, payload?: any, actor?: import('./services/overdue').Actor): Promise<{
+                orderNo: any;
+                status: string;
+                disposedAt: string;
+                disposal: {
+                    method: string;
+                    amount: number;
+                    approver: string;
+                    proofIds: number[];
+                    agreementVersion: string;
+                    remark: string;
+                    operatorId: number;
+                    operatorName: string;
+                    disposedAt: string;
+                    holdUntil: string;
+                };
+                settlement: {
+                    disposalAmount: number;
+                    overdueFeeOriginal: number;
+                    overdueFeeWaived: number;
+                    overdueFeePayable: number;
+                    overdueFeeUnpaid: number;
+                    storageUnpaid: number;
+                    offsetOverdue: number;
+                    offsetStorage: number;
+                    offsetTotal: number;
+                    holdAmount: number;
+                    holdUntil: string;
+                    payments: {
+                        paymentNo: any;
+                        amount: any;
+                        category: any;
+                    }[];
+                };
+                order: any;
+            }>;
+            findHoldFunds(query?: any): Promise<{
+                data: any[];
+                pagination: {
+                    page: number;
+                    pageSize: number;
+                    total: number;
+                    pageCount: number;
+                };
+            }>;
+            claimHoldFund(id: unknown, payload?: any, actor?: import('./services/overdue').Actor): Promise<{
+                id: any;
+                claimedAmount: number;
+                remaining: number;
+                status: string;
+                order: any;
+            }>;
+            scan(): Promise<{
+                overdue: number;
+                reminders: number;
+                skippedLegacy: number;
+                autoStartDate: string;
+            }>;
+        };
+        agreement: ({ strapi }: {
+            strapi: import('@strapi/types/dist/core').Strapi;
+        }) => {
+            history(): Promise<{
+                agreementVersion: any;
+                agreementHistory: any[];
+            }>;
+            resolveText(version: string): Promise<any>;
+            append(payload?: any, operatorName?: string): Promise<{
+                version: string;
+                entry: {
+                    version: string;
+                    effectiveAt: any;
+                    content: string;
+                    note: string;
+                    operatorName: string;
+                    createdAt: string;
+                };
+                agreementVersion: any;
+                count: number;
+            }>;
+            syncCurrent(): Promise<{
+                appended: boolean;
+                version?: undefined;
+            } | {
+                appended: boolean;
+                version: string;
+            }>;
+        };
     };
     contentTypes: {
         "tire-package": {
@@ -811,6 +1094,9 @@ declare const _default: {
                     baseMonths: {
                         type: string;
                         default: number;
+                    };
+                    freeDays: {
+                        type: string;
                     };
                     storePrice: {
                         type: string;
@@ -1067,6 +1353,98 @@ declare const _default: {
                         type: string;
                     };
                     agreementAcceptedAt: {
+                        type: string;
+                    };
+                    agreementVersionOrder: {
+                        type: string;
+                        maxLength: number;
+                    };
+                    agreementVersionInbound: {
+                        type: string;
+                        maxLength: number;
+                    };
+                    freeDays: {
+                        type: string;
+                        default: number;
+                    };
+                    freeUntil: {
+                        type: string;
+                    };
+                    tireSets: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueDays: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueFee: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueFeePayable: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueFeeWaived: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueFeePaid: {
+                        type: string;
+                        default: number;
+                    };
+                    overdueSettledAt: {
+                        type: string;
+                    };
+                    overdueQuote: {
+                        type: string;
+                    };
+                    overdueDeductions: {
+                        type: string;
+                    };
+                    overdueAt: {
+                        type: string;
+                    };
+                    noticeAt: {
+                        type: string;
+                    };
+                    noticeDeadline: {
+                        type: string;
+                    };
+                    noticeContent: {
+                        type: string;
+                    };
+                    noticeProof: {
+                        type: string;
+                        multiple: boolean;
+                        allowedTypes: string[];
+                    };
+                    noticeOperator: {
+                        type: string;
+                        relation: string;
+                        target: string;
+                    };
+                    pendingDisposalAt: {
+                        type: string;
+                    };
+                    disposedAt: {
+                        type: string;
+                    };
+                    disposal: {
+                        type: string;
+                    };
+                    disposalProof: {
+                        type: string;
+                        multiple: boolean;
+                        allowedTypes: string[];
+                    };
+                    disposalOperator: {
+                        type: string;
+                        relation: string;
+                        target: string;
+                    };
+                    settlement: {
                         type: string;
                     };
                     referralCode: {
@@ -1374,6 +1752,20 @@ declare const _default: {
                     agreementText: {
                         type: string;
                     };
+                    agreementVersion: {
+                        type: string;
+                        maxLength: number;
+                    };
+                    agreementHistory: {
+                        type: string;
+                    };
+                    smsReminderEnabled: {
+                        type: string;
+                        default: boolean;
+                    };
+                    overdueAutoStartDate: {
+                        type: string;
+                    };
                     maxStorageDate: {
                         type: string;
                     };
@@ -1481,6 +1873,11 @@ declare const _default: {
                         type: string;
                     };
                     channel: {
+                        type: string;
+                        enum: string[];
+                        default: string;
+                    };
+                    category: {
                         type: string;
                         enum: string[];
                         default: string;
@@ -1678,6 +2075,146 @@ declare const _default: {
                     note: {
                         type: string;
                         maxLength: number;
+                    };
+                };
+            };
+        };
+        "tire-station-message": {
+            schema: {
+                kind: string;
+                collectionName: string;
+                info: {
+                    singularName: string;
+                    pluralName: string;
+                    displayName: string;
+                };
+                options: {
+                    draftAndPublish: boolean;
+                };
+                pluginOptions: {
+                    "content-manager": {
+                        visible: boolean;
+                    };
+                    "content-type-builder": {
+                        visible: boolean;
+                    };
+                };
+                attributes: {
+                    type: {
+                        type: string;
+                        enum: string[];
+                        default: string;
+                    };
+                    level: {
+                        type: string;
+                        enum: string[];
+                        default: string;
+                    };
+                    title: {
+                        type: string;
+                        required: boolean;
+                    };
+                    content: {
+                        type: string;
+                    };
+                    status: {
+                        type: string;
+                        enum: string[];
+                        default: string;
+                    };
+                    orderNo: {
+                        type: string;
+                        maxLength: number;
+                    };
+                    orderId: {
+                        type: string;
+                    };
+                    customerPhone: {
+                        type: string;
+                        maxLength: number;
+                    };
+                    meta: {
+                        type: string;
+                    };
+                    readAt: {
+                        type: string;
+                    };
+                    order: {
+                        type: string;
+                        relation: string;
+                        target: string;
+                    };
+                    operator: {
+                        type: string;
+                        relation: string;
+                        target: string;
+                    };
+                };
+            };
+        };
+        "tire-hold-fund": {
+            schema: {
+                kind: string;
+                collectionName: string;
+                info: {
+                    singularName: string;
+                    pluralName: string;
+                    displayName: string;
+                };
+                options: {
+                    draftAndPublish: boolean;
+                };
+                pluginOptions: {
+                    "content-manager": {
+                        visible: boolean;
+                    };
+                    "content-type-builder": {
+                        visible: boolean;
+                    };
+                };
+                attributes: {
+                    orderNo: {
+                        type: string;
+                        required: boolean;
+                        maxLength: number;
+                    };
+                    orderId: {
+                        type: string;
+                    };
+                    amount: {
+                        type: string;
+                        required: boolean;
+                    };
+                    claimedAmount: {
+                        type: string;
+                        default: number;
+                    };
+                    status: {
+                        type: string;
+                        enum: string[];
+                        default: string;
+                    };
+                    expireAt: {
+                        type: string;
+                    };
+                    claimedAt: {
+                        type: string;
+                    };
+                    claimNote: {
+                        type: string;
+                    };
+                    note: {
+                        type: string;
+                    };
+                    operator: {
+                        type: string;
+                        relation: string;
+                        target: string;
+                    };
+                    claimOperator: {
+                        type: string;
+                        relation: string;
+                        target: string;
                     };
                 };
             };

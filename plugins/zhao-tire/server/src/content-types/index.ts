@@ -10,6 +10,8 @@ import tireReferralCode from "./tire-referral-code/schema.json";
 import tirePayment from "./tire-payment/schema.json";
 import tireShareRecord from "./tire-share-record/schema.json";
 import tireReferralReward from "./tire-referral-reward/schema.json";
+import tireStationMessage from "./tire-station-message/schema.json";
+import tireHoldFund from "./tire-hold-fund/schema.json";
 
 export default {
   "tire-package": { schema: tirePackage },
@@ -24,4 +26,6 @@ export default {
   "tire-payment": { schema: tirePayment },
   "tire-share-record": { schema: tireShareRecord },
   "tire-referral-reward": { schema: tireReferralReward },
+  "tire-station-message": { schema: tireStationMessage },
+  "tire-hold-fund": { schema: tireHoldFund },
 };

@@ -331,6 +331,56 @@ export function useTireApi() {
     [get]
   );
 
+  const listHoldFunds = useCallback(
+    async (params: Record<string, any>) => {
+      const { data } = await get(`${API_BASE}/hold-funds`, { params });
+      return data as any;
+    },
+    [get]
+  );
+
+  const claimHoldFund = useCallback(
+    async (id: number, body: any = {}) => {
+      const { data } = await post(`${API_BASE}/hold-funds/${id}/claim`, body);
+      return data as any;
+    },
+    [post]
+  );
+
+  const scanOverdue = useCallback(async () => {
+    const { data } = await post(`${API_BASE}/overdue/scan`, {});
+    return data as any;
+  }, [post]);
+
+  const getAgreementHistory = useCallback(async () => {
+    const { data } = await get(`${API_BASE}/agreement-history`);
+    return (data as any)?.data ?? data;
+  }, [get]);
+
+  const appendAgreementVersion = useCallback(
+    async (body: any) => {
+      const { data } = await post(`${API_BASE}/agreement-history`, body);
+      return data as any;
+    },
+    [post]
+  );
+
+  const listStationMessages = useCallback(
+    async (params: Record<string, any> = {}) => {
+      const { data } = await get(`${API_BASE}/station-messages`, { params });
+      return data as any;
+    },
+    [get]
+  );
+
+  const readStationMessage = useCallback(
+    async (id: number) => {
+      const data = await patchJson(`${API_BASE}/station-messages/${id}/read`, {});
+      return data as any;
+    },
+    []
+  );
+
   const uploadImage = useCallback(
     async (file: File) => {
       const formData = new FormData();
@@ -345,6 +395,18 @@ export function useTireApi() {
       };
     },
     [post]
+  );
+
+  const uploadImages = useCallback(
+    async (files: File[]) => {
+      const uploaded: Array<{ id: number; url: string }> = [];
+      for (const file of files) {
+        const item = await uploadImage(file);
+        if (item.id) uploaded.push({ id: item.id, url: item.url });
+      }
+      return uploaded;
+    },
+    [uploadImage]
   );
 
   return {
@@ -375,6 +437,14 @@ export function useTireApi() {
     exportShareRecords,
     listRewards,
     uploadImage,
+    uploadImages,
+    listHoldFunds,
+    claimHoldFund,
+    scanOverdue,
+    getAgreementHistory,
+    appendAgreementVersion,
+    listStationMessages,
+    readStationMessage,
   };
 }
 

@@ -6,6 +6,10 @@ export const STATUS_TEXT: Record<string, string> = {
   accepted: "待入库",
   stored: "寄存中",
   pending_outbound: "待出库",
+  overdue: "已逾期",
+  notice: "已催告",
+  pending_disposal: "待处置",
+  disposed: "已处置",
   completed: "已完成",
   rejected: "已拒绝",
   canceled: "已取消",
@@ -16,6 +20,10 @@ export const STATUS_COLOR: Record<string, string> = {
   accepted: "blue",
   stored: "green",
   pending_outbound: "cyan",
+  overdue: "orange",
+  notice: "volcano",
+  pending_disposal: "magenta",
+  disposed: "purple",
   completed: "default",
   rejected: "red",
   canceled: "default",
@@ -42,8 +50,10 @@ export const PAYMENT_METHOD_TEXT: Record<string, string> = {
   wechat: "微信支付",
   store_pay: "到店支付",
   pickup_pay: "取货付款",
+  cash: "现金",
   deposit: "定金",
   full: "全额",
+  disposal: "处置抵扣",
 };
 
 export const SLOT_TEXT: Record<string, string> = {
@@ -71,6 +81,32 @@ export const TIMELINE_TEXT: Record<string, string> = {
   renewed: "续费",
   payment: "收款登记",
   updated: "后台修改",
+  overdue: "转入逾期",
+  overdue_settled: "逾期结算",
+  overdue_deducted: "逾期费减免",
+  notice: "发送催告",
+  notice_proof: "补传催告凭证",
+  pending_disposal: "转入待处置",
+  disposed: "处置登记",
+  hold_claimed: "挂账申领",
+};
+
+export const DISPOSAL_METHOD_TEXT: Record<string, string> = {
+  discount: "折价",
+  sale: "变卖",
+  scrap: "报废",
+};
+
+export const HOLD_STATUS_TEXT: Record<string, string> = {
+  held: "挂账中",
+  claimed: "已申领",
+  expired: "已过期",
+};
+
+export const HOLD_STATUS_COLOR: Record<string, string> = {
+  held: "orange",
+  claimed: "green",
+  expired: "default",
 };
 
 export const SMS_TYPE_TEXT: Record<string, string> = {

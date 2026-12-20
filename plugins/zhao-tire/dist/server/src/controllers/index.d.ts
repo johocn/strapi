@@ -39,6 +39,7 @@ declare const _default: {
         inbound(ctx: any): Promise<void>;
         outbound(ctx: any): Promise<void>;
         payment(ctx: any): Promise<void>;
+        confirmRenewal(ctx: any): Promise<void>;
         refund(ctx: any): Promise<void>;
         exportExcel(ctx: any): Promise<void>;
     };
@@ -75,6 +76,22 @@ declare const _default: {
     "admin-payment": {
         find(ctx: any): Promise<void>;
         confirm(ctx: any): Promise<void>;
+    };
+    "admin-overdue": {
+        quote(ctx: any): Promise<void>;
+        settle(ctx: any): Promise<void>;
+        deduct(ctx: any): Promise<void>;
+        markOverdue(ctx: any): Promise<void>;
+        notice(ctx: any): Promise<void>;
+        pendingDisposal(ctx: any): Promise<void>;
+        dispose(ctx: any): Promise<void>;
+        holdFunds(ctx: any): Promise<void>;
+        claimHold(ctx: any): Promise<void>;
+        scan(ctx: any): Promise<void>;
+        stationMessages(ctx: any): Promise<void>;
+        readStationMessage(ctx: any): Promise<void>;
+        agreementHistory(ctx: any): Promise<void>;
+        appendAgreementVersion(ctx: any): Promise<void>;
     };
 };
 export default _default;

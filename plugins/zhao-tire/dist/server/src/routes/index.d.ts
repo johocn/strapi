@@ -17,7 +17,7 @@ declare const _default: {
                 policies: {
                     name: string;
                     config: {
-                        allow: "full" | "payment" | "read" | "storage";
+                        allow: "overdue" | "full" | "disposal" | "payment" | "read" | "storage" | "deduction";
                     };
                 }[];
             };

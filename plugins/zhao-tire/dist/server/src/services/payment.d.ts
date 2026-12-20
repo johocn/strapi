@@ -42,6 +42,7 @@ declare const _default: ({ strapi }: {
         order: any;
         amount: number;
         channel: string;
+        category?: "package" | "addon" | "overdue" | "disposal" | "other";
         idempotencyKey?: string;
         operatorId?: number | string;
         operatorName?: string;
@@ -64,6 +65,32 @@ declare const _default: ({ strapi }: {
         payment: any;
         pending: boolean;
     }>;
+    /**
+     * 逾期费收款（独立流水，可退可对账）
+     * 直接以 paid 落库，订单侧只更新 overdueFeePaid，不混入套餐 paidAmount。
+     */
+    recordOverdueFee(params: {
+        order: any;
+        amount: number;
+        channel: string;
+        idempotencyKey?: string;
+        operatorId?: number | string;
+        operatorName?: string;
+        note?: string;
+    }): Promise<{
+        duplicated: boolean;
+        payment: any;
+    }>;
+    /** 处置所得抵扣流水（内部记账，不涉及真实收款） */
+    recordOffset(params: {
+        order: any;
+        amount: number;
+        feeType: "order" | "overdue";
+        idempotencyKey?: string;
+        operatorId?: number | string;
+        operatorName?: string;
+        note?: string;
+    }): Promise<any>;
     list(query: {
         page?: number;
         pageSize?: number;
@@ -102,6 +129,7 @@ declare const _default: ({ strapi }: {
             orderNo: any;
             paidAmount: number;
             paymentStatus: any;
+            overdueFeePaid?: undefined;
         };
         rollback: any;
         sourcePayment?: undefined;
@@ -115,8 +143,24 @@ declare const _default: ({ strapi }: {
         };
         order: {
             orderNo: any;
+            overdueFeePaid: number;
+            paidAmount?: undefined;
+            paymentStatus?: undefined;
+        };
+        rollback: any;
+    } | {
+        duplicated: boolean;
+        payment: any;
+        sourcePayment: {
+            paymentNo: any;
+            refundedAmount: number;
+            status: string;
+        };
+        order: {
+            orderNo: any;
             paidAmount: number;
             paymentStatus: string;
+            overdueFeePaid?: undefined;
         };
         rollback: any;
     }>;

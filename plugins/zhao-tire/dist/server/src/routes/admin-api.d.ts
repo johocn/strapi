@@ -1,5 +1,5 @@
 type Method = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
-type Allow = "read" | "full" | "storage" | "payment";
+type Allow = "read" | "full" | "storage" | "payment" | "overdue" | "deduction" | "disposal";
 declare const _default: () => {
     type: "content-api";
     routes: {

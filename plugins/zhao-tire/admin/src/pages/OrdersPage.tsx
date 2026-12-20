@@ -61,9 +61,17 @@ type OrderAction = {
     | "edit"
     | "reject"
     | "reject-outbound"
-    | "payment";
+    | "payment"
+    | "renew-confirm";
   order: any;
 };
+
+const pendingRenewalsOf = (order: any): any[] =>
+  Array.isArray(order?.renewals)
+    ? order.renewals
+        .map((item: any, index: number) => ({ ...item, index }))
+        .filter((item: any) => item?.status === "pending")
+    : [];
 
 const STATUS_FILTERS = [
   { value: "", label: "全部" },
@@ -86,6 +94,7 @@ const ACTION_TITLE: Record<string, string> = {
   reject: "拒绝订单",
   "reject-outbound": "驳回出库申请",
   payment: "收款登记",
+  "renew-confirm": "确认续费",
 };
 
 const ACTION_CONFIRM: Record<string, string> = {
@@ -95,6 +104,7 @@ const ACTION_CONFIRM: Record<string, string> = {
   reject: "确认拒绝",
   "reject-outbound": "确认驳回",
   payment: "登记收款",
+  "renew-confirm": "确认续费",
 };
 
 const OrderActionDrawer = ({
@@ -120,6 +130,28 @@ const OrderActionDrawer = ({
   );
   const [redemptionCode, setRedemptionCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null);
+  const pendingRenewals = pendingRenewalsOf(order);
+
+  const confirmRenewal = async (index: number) => {
+    setConfirmingIndex(index);
+    try {
+      const result: any = await api.orderAction(order.id, "renew/confirm", {
+        index,
+      });
+      message.success(
+        `续费已确认：到期日 ${dateText(
+          result?.previousExpireAt
+        )} → ${dateText(result?.expireAt)}`
+      );
+      onDone();
+      onClose();
+    } catch (error) {
+      message.error(`确认续费失败：${errorMessage(error)}`);
+    } finally {
+      setConfirmingIndex(null);
+    }
+  };
 
   useEffect(() => {
     if (type !== "edit") return;
@@ -247,12 +279,16 @@ const OrderActionDrawer = ({
       onClose={onClose}
       styles={{ body: { padding: 24 } }}
       footer={
-        <Space style={{ float: "right" }}>
-          <Button onClick={onClose}>取消</Button>
-          <Button type="primary" loading={submitting} onClick={submit}>
-            {ACTION_CONFIRM[type]}
-          </Button>
-        </Space>
+        type === "renew-confirm" ? (
+          <Button onClick={onClose}>关闭</Button>
+        ) : (
+          <Space style={{ float: "right" }}>
+            <Button onClick={onClose}>取消</Button>
+            <Button type="primary" loading={submitting} onClick={submit}>
+              {ACTION_CONFIRM[type]}
+            </Button>
+          </Space>
+        )
       }
     >
       {type === "inbound" || type === "outbound" ? (
@@ -342,6 +378,65 @@ const OrderActionDrawer = ({
             />
           </div>
         </Space>
+      ) : null}
+
+      {type === "renew-confirm" ? (
+        pendingRenewals.length === 0 ? (
+          <Text type="secondary">当前没有待确认的续费申请。</Text>
+        ) : (
+          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <Text type="secondary">
+              客户在 H5 提交续费后需门店确认收款；确认后到期日立即顺延，并通知客户。
+            </Text>
+            {pendingRenewals.map((item: any) => (
+              <Card
+                key={item.index}
+                size="small"
+                title={`续费申请 · 提交于 ${dateTimeText(item.requestedAt)}`}
+              >
+                <Descriptions column={2} size="small">
+                  <Descriptions.Item label="续费月数">
+                    {item.months} 个月
+                  </Descriptions.Item>
+                  <Descriptions.Item label="应收金额">
+                    {money(item.amount)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="操作来源">
+                    {item.source || "-"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="提交时间">
+                    {dateTimeText(item.requestedAt)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="当前到期日">
+                    {dateText(order.expireAt)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="顺延后到期日">
+                    {dateText(item.expectedExpireAt)}
+                  </Descriptions.Item>
+                </Descriptions>
+                <Popconfirm
+                  title="确认已收款并顺延到期日？"
+                  description={`续费 ${item.months} 个月（${money(
+                    item.amount
+                  )}），确认后到期日顺延至 ${dateText(
+                    item.expectedExpireAt
+                  )}，客户将收到通知。`}
+                  okText="确认续费"
+                  cancelText="取消"
+                  onConfirm={() => confirmRenewal(item.index)}
+                >
+                  <Button
+                    type="primary"
+                    size="small"
+                    loading={confirmingIndex === item.index}
+                  >
+                    确认续费（{money(item.amount)}）
+                  </Button>
+                </Popconfirm>
+              </Card>
+            ))}
+          </Space>
+        )
       ) : null}
 
       {type === "edit" ? (
@@ -560,6 +655,9 @@ const OrdersPage = () => {
           record.outboundRequestStatus === "pending" ? (
             <Text style={{ fontSize: 12, color: "#E0523F" }}>出库申请待审</Text>
           ) : null}
+          {pendingRenewalsOf(record).length > 0 ? (
+            <Text style={{ fontSize: 12, color: "#E0523F" }}>续费待确认</Text>
+          ) : null}
         </Space>
       ),
     },
@@ -687,6 +785,17 @@ const OrdersPage = () => {
               >
                 收款
               </Button>
+              {pendingRenewalsOf(record).length > 0 ? (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={() =>
+                    setAction({ type: "renew-confirm", order: record })
+                  }
+                >
+                  确认续费（{pendingRenewalsOf(record).length}）
+                </Button>
+              ) : null}
             </>
           ) : null}
         </Space>
@@ -939,9 +1048,63 @@ const OrdersPage = () => {
                   : "-"}
               </Descriptions.Item>
               <Descriptions.Item label="续费记录" span={2}>
-                <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-                  {JSON.stringify(detail.renewals || [], null, 2)}
-                </pre>
+                {Array.isArray(detail.renewals) && detail.renewals.length > 0 ? (
+                  <Space
+                    direction="vertical"
+                    size={8}
+                    style={{ width: "100%" }}
+                  >
+                    {detail.renewals.map((item: any, index: number) => (
+                      <div key={index}>
+                        <Tag
+                          color={
+                            item.status === "pending"
+                              ? "orange"
+                              : item.status === "confirmed"
+                              ? "green"
+                              : "default"
+                          }
+                        >
+                          {item.status === "pending"
+                            ? "待确认"
+                            : item.status === "confirmed"
+                            ? "已确认"
+                            : item.status || "-"}
+                        </Tag>
+                        {item.months} 个月 · {money(item.amount)} · 提交{" "}
+                        {dateTimeText(item.requestedAt)}
+                        {item.status === "pending" ? (
+                          <Text type="secondary">
+                            {" "}
+                            · 顺延后 {dateText(item.expectedExpireAt)}
+                          </Text>
+                        ) : null}
+                        {item.status === "confirmed" && item.newExpireAt ? (
+                          <Text type="secondary">
+                            {" "}
+                            · 已顺延至 {dateText(item.newExpireAt)}
+                          </Text>
+                        ) : null}
+                        {item.source ? (
+                          <Text type="secondary"> · 来源 {item.source}</Text>
+                        ) : null}
+                      </div>
+                    ))}
+                    {canFull && pendingRenewalsOf(detail).length > 0 ? (
+                      <Button
+                        size="small"
+                        type="primary"
+                        onClick={() =>
+                          setAction({ type: "renew-confirm", order: detail })
+                        }
+                      >
+                        去确认续费
+                      </Button>
+                    ) : null}
+                  </Space>
+                ) : (
+                  <Text type="secondary">暂无续费记录</Text>
+                )}
               </Descriptions.Item>
             </Descriptions>
 

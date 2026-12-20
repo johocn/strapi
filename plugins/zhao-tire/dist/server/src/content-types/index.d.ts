@@ -33,6 +33,9 @@ declare const _default: {
                     type: string;
                     default: number;
                 };
+                freeDays: {
+                    type: string;
+                };
                 storePrice: {
                     type: string;
                 };
@@ -288,6 +291,98 @@ declare const _default: {
                     type: string;
                 };
                 agreementAcceptedAt: {
+                    type: string;
+                };
+                agreementVersionOrder: {
+                    type: string;
+                    maxLength: number;
+                };
+                agreementVersionInbound: {
+                    type: string;
+                    maxLength: number;
+                };
+                freeDays: {
+                    type: string;
+                    default: number;
+                };
+                freeUntil: {
+                    type: string;
+                };
+                tireSets: {
+                    type: string;
+                    default: number;
+                };
+                overdueDays: {
+                    type: string;
+                    default: number;
+                };
+                overdueFee: {
+                    type: string;
+                    default: number;
+                };
+                overdueFeePayable: {
+                    type: string;
+                    default: number;
+                };
+                overdueFeeWaived: {
+                    type: string;
+                    default: number;
+                };
+                overdueFeePaid: {
+                    type: string;
+                    default: number;
+                };
+                overdueSettledAt: {
+                    type: string;
+                };
+                overdueQuote: {
+                    type: string;
+                };
+                overdueDeductions: {
+                    type: string;
+                };
+                overdueAt: {
+                    type: string;
+                };
+                noticeAt: {
+                    type: string;
+                };
+                noticeDeadline: {
+                    type: string;
+                };
+                noticeContent: {
+                    type: string;
+                };
+                noticeProof: {
+                    type: string;
+                    multiple: boolean;
+                    allowedTypes: string[];
+                };
+                noticeOperator: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
+                pendingDisposalAt: {
+                    type: string;
+                };
+                disposedAt: {
+                    type: string;
+                };
+                disposal: {
+                    type: string;
+                };
+                disposalProof: {
+                    type: string;
+                    multiple: boolean;
+                    allowedTypes: string[];
+                };
+                disposalOperator: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
+                settlement: {
                     type: string;
                 };
                 referralCode: {
@@ -595,6 +690,20 @@ declare const _default: {
                 agreementText: {
                     type: string;
                 };
+                agreementVersion: {
+                    type: string;
+                    maxLength: number;
+                };
+                agreementHistory: {
+                    type: string;
+                };
+                smsReminderEnabled: {
+                    type: string;
+                    default: boolean;
+                };
+                overdueAutoStartDate: {
+                    type: string;
+                };
                 maxStorageDate: {
                     type: string;
                 };
@@ -702,6 +811,11 @@ declare const _default: {
                     type: string;
                 };
                 channel: {
+                    type: string;
+                    enum: string[];
+                    default: string;
+                };
+                category: {
                     type: string;
                     enum: string[];
                     default: string;
@@ -899,6 +1013,146 @@ declare const _default: {
                 note: {
                     type: string;
                     maxLength: number;
+                };
+            };
+        };
+    };
+    "tire-station-message": {
+        schema: {
+            kind: string;
+            collectionName: string;
+            info: {
+                singularName: string;
+                pluralName: string;
+                displayName: string;
+            };
+            options: {
+                draftAndPublish: boolean;
+            };
+            pluginOptions: {
+                "content-manager": {
+                    visible: boolean;
+                };
+                "content-type-builder": {
+                    visible: boolean;
+                };
+            };
+            attributes: {
+                type: {
+                    type: string;
+                    enum: string[];
+                    default: string;
+                };
+                level: {
+                    type: string;
+                    enum: string[];
+                    default: string;
+                };
+                title: {
+                    type: string;
+                    required: boolean;
+                };
+                content: {
+                    type: string;
+                };
+                status: {
+                    type: string;
+                    enum: string[];
+                    default: string;
+                };
+                orderNo: {
+                    type: string;
+                    maxLength: number;
+                };
+                orderId: {
+                    type: string;
+                };
+                customerPhone: {
+                    type: string;
+                    maxLength: number;
+                };
+                meta: {
+                    type: string;
+                };
+                readAt: {
+                    type: string;
+                };
+                order: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
+                operator: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
+            };
+        };
+    };
+    "tire-hold-fund": {
+        schema: {
+            kind: string;
+            collectionName: string;
+            info: {
+                singularName: string;
+                pluralName: string;
+                displayName: string;
+            };
+            options: {
+                draftAndPublish: boolean;
+            };
+            pluginOptions: {
+                "content-manager": {
+                    visible: boolean;
+                };
+                "content-type-builder": {
+                    visible: boolean;
+                };
+            };
+            attributes: {
+                orderNo: {
+                    type: string;
+                    required: boolean;
+                    maxLength: number;
+                };
+                orderId: {
+                    type: string;
+                };
+                amount: {
+                    type: string;
+                    required: boolean;
+                };
+                claimedAmount: {
+                    type: string;
+                    default: number;
+                };
+                status: {
+                    type: string;
+                    enum: string[];
+                    default: string;
+                };
+                expireAt: {
+                    type: string;
+                };
+                claimedAt: {
+                    type: string;
+                };
+                claimNote: {
+                    type: string;
+                };
+                note: {
+                    type: string;
+                };
+                operator: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
+                claimOperator: {
+                    type: string;
+                    relation: string;
+                    target: string;
                 };
             };
         };

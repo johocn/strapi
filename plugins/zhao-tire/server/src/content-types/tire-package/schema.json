@@ -27,6 +27,9 @@
       "type": "integer",
       "default": 6
     },
+    "freeDays": {
+      "type": "integer"
+    },
     "storePrice": {
       "type": "integer"
     },

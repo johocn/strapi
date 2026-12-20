@@ -2,9 +2,9 @@ import jwt from "jsonwebtoken";
 
 const FULL_ACCESS_ROLES = ["strapi-super-admin", "tire-admin"];
 const WAREHOUSE_ROLE = "tire-warehouse";
-const WAREHOUSE_ALLOWED = ["read", "storage"];
+const WAREHOUSE_ALLOWED = ["read", "storage", "overdue"];
 const CASHIER_ROLE = "tire-cashier";
-const CASHIER_ALLOWED = ["read", "payment"];
+const CASHIER_ALLOWED = ["read", "payment", "overdue"];
 
 const deny = (ctx: any, status: 401 | 403) => {
   const code = status === 401 ? "UNAUTHORIZED" : "FORBIDDEN";
