@@ -44,7 +44,7 @@ async function initChannelAdmin() {
       console.log(`[init-channel-admin] 用户已存在 (ID: ${adminUser.id}, Username: ${adminUser.username})`);
     }
 
-    let existingMember = await strapi.db.query('plugin::zhao-channel.channel-member').findOne({
+    const existingMember = await strapi.db.query('plugin::zhao-channel.channel-member').findOne({
       where: { user: adminUser.id, channel: rootChannel.id },
     });
 
@@ -63,7 +63,7 @@ async function initChannelAdmin() {
       console.log('[init-channel-admin] 渠道成员关联已存在');
     }
 
-    let existingUserChannel = await strapi.db.query('plugin::zhao-channel.user-channel').findOne({
+    const existingUserChannel = await strapi.db.query('plugin::zhao-channel.user-channel').findOne({
       where: { user: adminUser.id, channel: rootChannel.id },
     });
 
@@ -81,12 +81,12 @@ async function initChannelAdmin() {
       console.log('[init-channel-admin] 用户渠道权限已存在');
     }
 
-    let adminRole = await strapi.db.query('plugin::users-permissions.role').findOne({
+    const adminRole = await strapi.db.query('plugin::users-permissions.role').findOne({
       where: { type: 'admin' },
     });
 
     if (adminRole) {
-      let existingRoleChannel = await strapi.db.query('plugin::zhao-channel.role-channel').findOne({
+      const existingRoleChannel = await strapi.db.query('plugin::zhao-channel.role-channel').findOne({
         where: { role: adminRole.id, channel: rootChannel.id },
       });
 
@@ -105,7 +105,7 @@ async function initChannelAdmin() {
       }
     }
 
-    let existingInvite = await strapi.db.query('plugin::zhao-channel.user-invite').findOne({
+    const existingInvite = await strapi.db.query('plugin::zhao-channel.user-invite').findOne({
       where: { user: adminUser.id },
     });
 

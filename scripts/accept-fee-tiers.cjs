@@ -248,7 +248,7 @@ async function main() {
     let r = await signup(aFree.docId, users.uFf);
     check('a 免费展开报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
     check('a 免费报名无 activity_fee 扣费', (await countAction(uid('uFf'), 'activity_fee')) === 0);
-    let sFree = await mySignup(aFree.id, uid('uFf'));
+    const sFree = await mySignup(aFree.id, uid('uFf'));
     check('a 免费报名 pointsCharged=0 且 feeTierId=null', sFree && sFree.points_charged === 0 && sFree.fee_tier_id === null, JSON.stringify(sFree));
 
     const aPf = addAct(await insertActivity({ title: '验收-档flat收费', pointsCost: 20 }));
@@ -256,7 +256,7 @@ async function main() {
     r = await signup(aPf.docId, users.uFp);
     check('a 收费 flat 报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
     check('a 收费报名 activity_fee(1条)', (await countAction(uid('uFp'), 'activity_fee')) === 1);
-    let sPf = await mySignup(aPf.id, uid('uFp'));
+    const sPf = await mySignup(aPf.id, uid('uFp'));
     check('a 收费报名 pointsCharged=20 且 feeTierId=null', sPf && sPf.points_charged === 20 && sPf.fee_tier_id === null, JSON.stringify(sPf));
     const feeRec = await actionRecord(uid('uFp'), 'activity_fee');
     check('a 收费 flat 扣20 balance=30-20', feeRec && feeRec.points === -20 && feeRec.balance === upPf0 - 20, JSON.stringify(feeRec));
@@ -278,7 +278,7 @@ async function main() {
     await grantPoints(uid('uTw1'), 30, '验收充值');
     r = await signup(tw.docId, users.uTw1);
     check('b 早鸟窗内报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sTw1 = await mySignup(tw.id, uid('uTw1'));
+    const sTw1 = await mySignup(tw.id, uid('uTw1'));
     check('b 现报命中 order1(价10, feeTierId=t1)', sTw1 && sTw1.points_charged === 10 && sTw1.fee_tier_id === 't1', JSON.stringify(sTw1));
     const tw1Fee = await actionRecord(uid('uTw1'), 'activity_fee');
     check('b order1 落账 activity_fee=-10', tw1Fee && tw1Fee.points === -10, JSON.stringify(tw1Fee));
@@ -291,7 +291,7 @@ async function main() {
       ]), tw.id]);
     r = await signup(tw.docId, users.uTw2);
     check('b 修改窗后新用户报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sTw2 = await mySignup(tw.id, uid('uTw2'));
+    const sTw2 = await mySignup(tw.id, uid('uTw2'));
     check('b 新用户落 order2(价50, feeTierId=t2)', sTw2 && sTw2.points_charged === 50 && sTw2.fee_tier_id === 't2', JSON.stringify(sTw2));
     const tw2Fee = await actionRecord(uid('uTw2'), 'activity_fee');
     check('b order2 落账 activity_fee=-50', tw2Fee && tw2Fee.points === -50, JSON.stringify(tw2Fee));
@@ -307,12 +307,12 @@ async function main() {
     await grantPoints(uid('uAq'), 30, '验收充值');
     r = await signup(q.docId, users.uAq);
     check('c 用户A占满 q1 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sAq = await mySignup(q.id, uid('uAq'));
+    const sAq = await mySignup(q.id, uid('uAq'));
     check('c A 命中 q1(价10, feeTierId=q1)', sAq && sAq.points_charged === 10 && sAq.fee_tier_id === 'q1', JSON.stringify(sAq));
     await grantPoints(uid('uBq'), 30, '验收充值');
     r = await signup(q.docId, users.uBq);
     check('c 用户B报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sBq = await mySignup(q.id, uid('uBq'));
+    const sBq = await mySignup(q.id, uid('uBq'));
     check('c B 自动落 q2(价20, feeTierId=q2)', sBq && sBq.points_charged === 20 && sBq.fee_tier_id === 'q2', JSON.stringify(sBq));
     check('c q1 不超卖(active=q1 仅1人)', (await tierActiveCount(q.id, 'q1')) === 1, `q1count=${await tierActiveCount(q.id, 'q1')}`);
     check('c q2 被 B 占用(active=q2=1)', (await tierActiveCount(q.id, 'q2')) === 1);
@@ -328,12 +328,12 @@ async function main() {
     await grantPoints(uid('uSegS'), 60, '验收充值');
     r = await signup(ut.docId, users.uSegS);
     check('d S用户报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sSegS = await mySignup(ut.id, uid('uSegS'));
+    const sSegS = await mySignup(ut.id, uid('uSegS'));
     check('d S 命中 segment:S(价30, feeTierId=segS)', sSegS && sSegS.points_charged === 30 && sSegS.fee_tier_id === 'segS', JSON.stringify(sSegS));
     await grantPoints(uid('uSegC'), 60, '验收充值');
     r = await signup(ut.docId, users.uSegC);
     check('d C用户报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sSegC = await mySignup(ut.id, uid('uSegC'));
+    const sSegC = await mySignup(ut.id, uid('uSegC'));
     check('d C 兜底 all(价60, feeTierId=all1)', sSegC && sSegC.points_charged === 60 && sSegC.fee_tier_id === 'all1', JSON.stringify(sSegC));
 
     // ================= e) tier 无匹配回退 =================
@@ -347,7 +347,7 @@ async function main() {
     await grantPoints(uid('uFall'), 100, '验收充值');
     r = await signup(eb.docId, users.uFall);
     check('e 全档过期报名 ok', r.json?.data?.ok === true, JSON.stringify(r.json?.data));
-    let sFall = await mySignup(eb.id, uid('uFall'));
+    const sFall = await mySignup(eb.id, uid('uFall'));
     check('e 落 flat 兜底价(88, feeTierId=null)', sFall && sFall.points_charged === 88 && sFall.fee_tier_id === null, JSON.stringify(sFall));
     const fallFee = await actionRecord(uid('uFall'), 'activity_fee');
     check('e 兜底扣88', fallFee && fallFee.points === -88, JSON.stringify(fallFee));
@@ -359,7 +359,7 @@ async function main() {
     }));
     await grantPoints(uid('uF1'), 20, '验收充值');
     r = await signup(fw.docId, users.uF1);
-    let sF1 = await mySignup(fw.id, uid('uF1'));
+    const sF1 = await mySignup(fw.id, uid('uF1'));
     check('f base20+window_discount5 → 现价15', r.json?.data?.ok === true && sF1 && sF1.points_charged === 15, `${JSON.stringify(r.json?.data)} signup=${JSON.stringify(sF1)}`);
 
     const fs = addAct(await insertActivity({
@@ -374,7 +374,7 @@ async function main() {
     }));
     await grantPoints(uid('uFseg'), 20, '验收充值');
     r = await signup(fs.docId, users.uFseg);
-    let sFseg = await mySignup(fs.id, uid('uFseg'));
+    const sFseg = await mySignup(fs.id, uid('uFseg'));
     check('f S用户 15*0.9=13.5 → 14', r.json?.data?.ok === true && sFseg && sFseg.points_charged === 14, `${JSON.stringify(r.json?.data)} signup=${JSON.stringify(sFseg)}`);
 
     const fm = addAct(await insertActivity({
@@ -383,7 +383,7 @@ async function main() {
     }));
     await grantPoints(uid('uFmin'), 1, '验收充值');
     r = await signup(fm.docId, users.uFmin);
-    let sFmin = await mySignup(fm.id, uid('uFmin'));
+    const sFmin = await mySignup(fm.id, uid('uFmin'));
     check('f base1+flat_discount2 → max(1,-1)=1', r.json?.data?.ok === true && sFmin && sFmin.points_charged === 1, `${JSON.stringify(r.json?.data)} signup=${JSON.stringify(sFmin)}`);
 
     // ================= g) 幂等 + 退款凭 pointsCharged =================

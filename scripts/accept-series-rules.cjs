@@ -239,12 +239,12 @@ async function main() {
   try {
     // ================= §1 系列 defaultRules 继承 + generate =================
     const R1 = { capacity: 2, checkinMode: 'self', geoEnforced: false, pointsCost: 10, feeCollectAt: 'signup', signupOpenDays: 2 };
-    let { docId: s1doc, id: s1id, series } = await createSeries(adminToken, '验收-系列规则', R1);
+    const { docId: s1doc, id: s1id, series } = await createSeries(adminToken, '验收-系列规则', R1);
     createdSeries.push({ docId: s1doc, id: s1id });
     check('建系列设 defaultRules 成功', !!s1doc, `docId=${s1doc}`);
     const g1 = await generateOne(adminToken, s1doc);
     check('generate count=1 生成 1 场', g1.status === 200 && g1.generated === 1, `status=${g1.status} generated=${g1.generated}`);
-    let act1 = await seriesActivity(s1id);
+    const act1 = await seriesActivity(s1id);
     createdActs.push({ actId: act1.id, actDoc: act1.document_id });
     const diffMs = act1 && act1.signup_start ? Math.abs(new Date(act1.signup_start).getTime() - (new Date(act1.start_time).getTime() - 2 * 24 * 3600 * 1000)) : -1;
     check('§1 生成场次 capacity=2', act1 && act1.capacity === 2, `capacity=${act1 && act1.capacity}`);
@@ -281,7 +281,7 @@ async function main() {
     await openActivity(adminToken, aFee.document_id);
 
     // 余额不足报名 -> insufficient_points + used_capacity 未增
-    collectionGrant: {
+    {
       const used0 = await usedCapacity(aFee.id);
       r = await api('POST', '/zhao-point/v1/my/activity/signup', { token: users.uPoor.token, body: { activityId: aFee.document_id } });
       const d = r.json?.data || {};

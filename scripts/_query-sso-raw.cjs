@@ -7,7 +7,7 @@ function req(method, path, body, token) {
   return new Promise((resolve) => {
     const r = http.request(BASE + path, { method, headers: h, timeout: 20000 }, (res) => {
       let d = ''; res.on('data', (c) => (d += c));
-      res.on('end', () => { let p = null; try { p = JSON.parse(d); } catch { p = d; } resolve({ status: res.statusCode, data: p }); });
+      res.on('end', () => { let p; try { p = JSON.parse(d); } catch { p = d; } resolve({ status: res.statusCode, data: p }); });
     });
     r.on('error', (e) => resolve({ status: 0, data: 'NET_ERR: ' + e.message }));
     r.on('timeout', () => { r.destroy(); resolve({ status: 0, data: 'TIMEOUT' }); });

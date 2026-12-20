@@ -140,7 +140,7 @@ async function pgQuery(sql, params) {
     title: 'SOP验收活动', status: 'signup_open', startTime: start, signupEnd,
     capacity: 50, usedCapacity: 0, checkinMode: 'both', geoEnforced: false,
   }, token);
-  let act = r.data && r.data.data;
+  const act = r.data && r.data.data;
   if (r.status === 403 || !act) {
     // 渠道作用域拦截兜底：绕过控制层不现实，明确报告此块
     ok('创建活动(admin)', false, `status=${r.status} ${(r.data && r.data.message) || ''} → 需管理员渠道作用域，跳过闭环剩余`);

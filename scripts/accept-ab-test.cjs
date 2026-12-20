@@ -23,7 +23,8 @@ const SAMPLE_N = 20;           // 加权分配采样次数：独立 sso 用户�
 const TMPL_LINK = 'https://example.com/ab/promo';
 const NV_LINK = 'https://example.com/ab/nover';
 
-let PASS = 0, FAIL = 0, WARN = [];
+let PASS = 0, FAIL = 0;
+const WARN = [];
 function ok(name, cond, extra = '') {
   if (cond) PASS++; else FAIL++;
   console.log((cond ? 'PASS' : 'FAIL') + ' | ' + name + (extra ? ' | ' + extra : ''));
@@ -36,15 +37,13 @@ function req(method, p, body, token) {
   return new Promise((resolve) => {
     const r = http.request(BASE + p, { method, headers: h, timeout: 25000 }, (res) => {
       let d = ''; res.on('data', (c) => (d += c));
-      res.on('end', () => { let j = null; try { j = JSON.parse(d); } catch { j = d; } resolve({ status: res.statusCode, data: j }); });
+      res.on('end', () => { let j; try { j = JSON.parse(d); } catch { j = d; } resolve({ status: res.statusCode, data: j }); });
     });
     r.on('error', (e) => resolve({ status: 0, data: 'NET_ERR: ' + e.message }));
     r.on('timeout', () => { r.destroy(); resolve({ status: 0, data: 'TIMEOUT' }); });
     if (data) r.write(data); r.end();
   });
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 async function pgQuery(sql, params) {
   const c = new pg.Client(PG);
   await c.connect();

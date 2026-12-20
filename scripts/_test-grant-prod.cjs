@@ -16,7 +16,7 @@ function req(method, path, body, token) {
       let d = '';
       res.on('data', (c) => (d += c));
       res.on('end', () => {
-        let parsed = null;
+        let parsed;
         try { parsed = JSON.parse(d); } catch { parsed = d; }
         resolve({ status: res.statusCode, data: parsed });
       });

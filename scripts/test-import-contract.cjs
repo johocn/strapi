@@ -32,7 +32,7 @@ function stripCodeBlock(raw) {
 function parseTime(v, now) {
   if (v === undefined || v === null || v === "") return { ok: false, why: "时间为空" };
   v = String(v).trim();
-  let m = v.match(TIME_REL);
+  const m = v.match(TIME_REL);
   if (m) {
     const days = parseInt(m[1], 10), hh = parseInt(m[2], 10), mm = parseInt(m[3], 10);
     if (days < 0 || days > 365 || hh > 23 || mm > 59) return { ok: false, why: "相对时间非法: " + v };

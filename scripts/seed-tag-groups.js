@@ -70,7 +70,7 @@ const TAG_TO_GROUP = {
     // 1. 创建 10 个 tag-group（幂等）
     const groupNameToId = {};
     for (const g of GROUPS) {
-      let existing = await knex('zhao_tag_groups').where('name', g.name).first();
+      const existing = await knex('zhao_tag_groups').where('name', g.name).first();
       if (existing) {
         console.log(`[SKIP] tag-group 已存在: "${g.name}" (id=${existing.id})`);
         groupNameToId[g.name] = existing.id;

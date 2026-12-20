@@ -88,7 +88,7 @@ async function cleanup() {
   await cleanup();
 
   // ---------- 0. admin 登录 ----------
-  let r = await req('POST', '/api/zhao-auth/v1/admin/auth/local', { identifier: 'admin', password: 'Admin@12345' });
+  const r = await req('POST', '/api/zhao-auth/v1/admin/auth/local', { identifier: 'admin', password: 'Admin@12345' });
   const token = r.data && (r.data.jwt || r.data.token || (r.data.data && r.data.data.token));
   ok('admin 登录', !!token, `status=${r.status}`);
   if (!token) { console.error('admin 登录失败，终止'); process.exit(1); }

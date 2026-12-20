@@ -51,7 +51,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
     // 4. 为每个 knowledge-point 创建对应的 tag（幂等：name 已存在则跳过）
     const kpIdToTagId = {};
     for (const kp of kps) {
-      let existingTag = await knex('zhao_tags').where('name', kp.name).first();
+      const existingTag = await knex('zhao_tags').where('name', kp.name).first();
       if (existingTag) {
         console.log(`[SKIP] tag 已存在: "${kp.name}" (id=${existingTag.id})`);
         kpIdToTagId[kp.id] = existingTag.id;
