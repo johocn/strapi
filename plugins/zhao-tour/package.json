@@ -1,0 +1,30 @@
+{
+  "name": "zhao-tour",
+  "version": "1.0.0",
+  "description": "长春大运会多语言宣传站 - 赛事/场馆/文化/景点/酒店/行程内容模型",
+  "private": true,
+  "keywords": ["strapi", "plugin", "tour", "geo", "i18n"],
+  "type": "commonjs",
+  "exports": {
+    "./package.json": "./package.json",
+    "./strapi-server": {
+      "source": "./server/index.js",
+      "require": "./server/index.js",
+      "default": "./server/index.js"
+    }
+  },
+  "files": [
+    "server"
+  ],
+  "scripts": {
+    "verify": "node -e \"require('./server/index.js'); console.log('zhao-tour plugin ok')\""
+  },
+  "strapi": {
+    "kind": "plugin",
+    "name": "zhao-tour",
+    "displayName": "Zhao Tour",
+    "description": "赛事旅游宣传内容（赛事/场馆/文化/景点/酒店/行程）"
+  },
+  "license": "MIT",
+  "author": "zhao yitao <johocn@163.com>"
+}

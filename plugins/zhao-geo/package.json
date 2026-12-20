@@ -1,0 +1,30 @@
+{
+  "name": "zhao-geo",
+  "version": "1.0.0",
+  "description": "长春大运会多语言宣传站 - 国家档案与 geo 语言映射",
+  "private": true,
+  "keywords": ["strapi", "plugin", "geo", "i18n", "locale"],
+  "type": "commonjs",
+  "exports": {
+    "./package.json": "./package.json",
+    "./strapi-server": {
+      "source": "./server/index.js",
+      "require": "./server/index.js",
+      "default": "./server/index.js"
+    }
+  },
+  "files": [
+    "server"
+  ],
+  "scripts": {
+    "verify": "node -e \"require('./server/index.js'); console.log('zhao-geo plugin ok')\""
+  },
+  "strapi": {
+    "kind": "plugin",
+    "name": "zhao-geo",
+    "displayName": "Zhao Geo",
+    "description": "访客国家识别后的语言映射与国家差异化内容"
+  },
+  "license": "MIT",
+  "author": "zhao yitao <johocn@163.com>"
+}

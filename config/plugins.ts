@@ -9,10 +9,14 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
     i18n: {
         enabled: true,
         config: {
+            // 注意：defaultLocale 保持不变（既有数据以 zh-CN 为默认语），仅追加海外投放语种
             defaultLocale: "zh-CN",
             locales: [
                 { code: "zh-CN", name: "中文 (简体)" },
                 { code: "en", name: "English" },
+                { code: "ja", name: "日本語" },
+                { code: "ko", name: "한국어" },
+                { code: "ru", name: "Русский" },
             ],
         },
     },
@@ -171,6 +175,22 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
                 { uid: "plugin::zhao-deal.category",              field: "icon",             label: "商品分类-图标" },
                 { uid: "plugin::zhao-deal.product",               field: "mainImage",        label: "商品-主图" },
                 { uid: "plugin::zhao-deal.coupon-collection",     field: "coverImage",       label: "优惠券合集-封面图" },
+                // ============ 赛事旅游中心 (zhao-tour) — 12 字段 ============
+                { uid: "plugin::zhao-tour.event-info",      field: "coverImage",   label: "赛事信息-封面图" },
+                { uid: "plugin::zhao-tour.event-info",      field: "gallery",      label: "赛事信息-图集", collection: true },
+                { uid: "plugin::zhao-tour.event-info",      field: "ogImage",      label: "赛事信息-OG分享图" },
+                { uid: "plugin::zhao-tour.sport",           field: "coverImage",   label: "比赛项目-封面图" },
+                { uid: "plugin::zhao-tour.venue",           field: "coverImage",   label: "场馆-封面图" },
+                { uid: "plugin::zhao-tour.venue",           field: "gallery",      label: "场馆-图集", collection: true },
+                { uid: "plugin::zhao-tour.venue",           field: "ogImage",      label: "场馆-OG分享图" },
+                { uid: "plugin::zhao-tour.culture-guide",   field: "coverImage",   label: "生活文化-封面图" },
+                { uid: "plugin::zhao-tour.culture-guide",   field: "gallery",      label: "生活文化-图集", collection: true },
+                { uid: "plugin::zhao-tour.attraction",      field: "coverImage",   label: "景点-封面图" },
+                { uid: "plugin::zhao-tour.attraction",      field: "gallery",      label: "景点-图集", collection: true },
+                { uid: "plugin::zhao-tour.hotel",           field: "coverImage",   label: "酒店-封面图" },
+                { uid: "plugin::zhao-tour.hotel",           field: "gallery",      label: "酒店-图集", collection: true },
+                { uid: "plugin::zhao-tour.itinerary",       field: "coverImage",   label: "行程-封面图" },
+                { uid: "plugin::zhao-tour.itinerary",       field: "gallery",      label: "行程-图集", collection: true },
             ],
         },
     },
@@ -208,10 +228,34 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         enabled: true,
         resolve: "./plugins/zhao-logistics",
     },
+    // ============ 长春大运会多语言宣传站（赛事旅游内容） ============
+    "zhao-tour": {
+        enabled: true,
+        resolve: "./plugins/zhao-tour",
+    },
+    // ============ Geo 国家档案与语言映射 ============
+    "zhao-geo": {
+        enabled: true,
+        resolve: "./plugins/zhao-geo",
+    },
     // ============ MeiliSearch 统一知识库同步（服务间 shared secret 管理路由） ============
     "zhao-search": {
         enabled: true,
         resolve: "./plugins/zhao-search",
+    },
+    // ============ 电子签约：合同样本 / 合同管理 / 签署存证档案 ============
+    "zhao-contract": {
+        enabled: true,
+        resolve: "./plugins/zhao-contract",
+    },
+    // ============ 跨机 SSO：把 h.joho.cn 签发的 token 兑换成本站本地 JWT ============
+    // SSO_BRIDGE_JWT_SECRET 必须与 SSO 服务端 SSO_JWT_SECRET 一致；未配置时该插件拒绝兑换。
+    "zhao-sso-bridge": {
+        enabled: true,
+        resolve: "./plugins/zhao-sso-bridge",
+        config: {
+            ssoJwtSecret: process.env.SSO_BRIDGE_JWT_SECRET || process.env.SSO_JWT_SECRET,
+        },
     },
 });
 

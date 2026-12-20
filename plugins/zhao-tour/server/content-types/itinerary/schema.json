@@ -1,0 +1,41 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_tour_itineraries",
+  "info": {
+    "singularName": "itinerary",
+    "pluralName": "itineraries",
+    "displayName": "行程推荐"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true },
+    "title": { "type": "string", "required": true, "localized": true },
+    "summary": { "type": "text", "localized": true },
+    "body": { "type": "blocks", "localized": true },
+    "coverImage": { "type": "media", "multiple": false },
+    "gallery": { "type": "media", "multiple": true },
+    "days": { "type": "integer", "default": 3 },
+    "theme": {
+      "type": "enumeration",
+      "enum": ["games", "snow", "culture", "family"],
+      "default": "games"
+    },
+    "dayPlans": { "type": "json" },
+    "highlights": { "type": "json" },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "kind": "singleType",
+  "collectionName": "zhao_tour_site_profile",
+  "info": {
+    "singularName": "site-profile",
+    "pluralName": "site-profiles",
+    "displayName": "站点转化配置"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "whatsappNumber": {
+      "type": "string",
+      "description": "WhatsApp 号（含国际区号，如 +8613800000000）"
+    },
+    "wechatId": { "type": "string", "description": "微信号" },
+    "wechatQrImage": { "type": "media", "multiple": false, "description": "微信二维码" },
+    "contactEmail": { "type": "string", "description": "咨询邮箱" },
+    "vendureBaseUrl": {
+      "type": "string",
+      "default": "https://e.joho.cn",
+      "description": "Vendure 商城地址，用于拼接线路/门票商品链接"
+    },
+    "vendureProductPath": {
+      "type": "string",
+      "default": "/product",
+      "description": "商品详情路径前缀，如 /product 或 /pages/product/index"
+    },
+    "affiliateParams": {
+      "type": "json",
+      "description": "OTA 联盟参数，追加到 Booking/Agoda/携程外链，如 {\"aid\": \"123\", \"ref\": \"ccgames\"}"
+    },
+    "consultNote": { "type": "text", "description": "联系条上的一句话说明（按语种可由前端 i18n 兜底）" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

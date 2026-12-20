@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_tour_event_infos",
+  "info": {
+    "singularName": "event-info",
+    "pluralName": "event-infos",
+    "displayName": "赛事信息"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "slug": { "type": "uid", "targetField": "editionName", "required": true, "localized": true },
+    "editionName": { "type": "string", "required": true, "localized": true },
+    "hostCity": { "type": "string", "localized": true },
+    "motto": { "type": "string", "localized": true },
+    "summary": { "type": "text", "localized": true },
+    "body": { "type": "blocks", "localized": true },
+    "coverImage": { "type": "media", "multiple": false },
+    "gallery": { "type": "media", "multiple": true },
+    "startDate": { "type": "date" },
+    "endDate": { "type": "date" },
+    "countdownTarget": { "type": "datetime" },
+    "participatingNations": { "type": "integer" },
+    "athletesCount": { "type": "integer" },
+    "sportsCount": { "type": "integer" },
+    "officialSiteUrl": { "type": "string" },
+    "ticketNotes": { "type": "text", "localized": true },
+    "spectatorNotes": { "type": "text", "localized": true },
+    "disclaimer": { "type": "text", "localized": true },
+    "seoTitle": { "type": "string", "localized": true },
+    "seoDescription": { "type": "text", "localized": true },
+    "ogImage": { "type": "media", "multiple": false },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

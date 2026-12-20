@@ -1,0 +1,26 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_contract_templates",
+  "info": {
+    "singularName": "contract-template",
+    "pluralName": "contract-templates",
+    "displayName": "合同样本"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "templateKey": { "type": "string", "required": true, "unique": true },
+    "name": { "type": "string", "required": true },
+    "title": { "type": "string" },
+    "body": { "type": "text", "required": true },
+    "feePlans": { "type": "json" },
+    "partyAName": { "type": "string" },
+    "enabled": { "type": "boolean", "default": true },
+    "isDefault": { "type": "boolean", "default": false },
+    "siteId": { "type": "string" },
+    "remark": { "type": "text" }
+  }
+}

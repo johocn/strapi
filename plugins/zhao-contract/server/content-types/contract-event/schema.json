@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_contract_events",
+  "info": {
+    "singularName": "contract-event",
+    "pluralName": "contract-events",
+    "displayName": "合同存证事件"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "contractCode": { "type": "string", "required": true },
+    "action": {
+      "type": "enumeration",
+      "enum": ["create", "view", "sign", "verify", "void"],
+      "default": "view"
+    },
+    "actor": { "type": "string" },
+    "detail": { "type": "text" },
+    "siteId": { "type": "string" }
+  }
+}

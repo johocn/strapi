@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_tour_attractions",
+  "info": {
+    "singularName": "attraction",
+    "pluralName": "attractions",
+    "displayName": "周边景点"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true },
+    "title": { "type": "string", "required": true, "localized": true },
+    "summary": { "type": "text", "localized": true },
+    "body": { "type": "blocks", "localized": true },
+    "coverImage": { "type": "media", "multiple": false },
+    "gallery": { "type": "media", "multiple": true },
+    "seasonTags": { "type": "json" },
+    "themeTags": { "type": "json" },
+    "durationHours": { "type": "float" },
+    "distanceFromCityKm": { "type": "float" },
+    "ticketPriceRange": { "type": "string", "localized": true },
+    "bestSeason": { "type": "string", "localized": true },
+    "lat": { "type": "float" },
+    "lng": { "type": "float" },
+    "bookingLinks": { "type": "json" },
+    "isHighlight": { "type": "boolean", "default": false },
+    "seoTitle": { "type": "string", "localized": true },
+    "seoDescription": { "type": "text", "localized": true },
+    "ogImage": { "type": "media", "multiple": false },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

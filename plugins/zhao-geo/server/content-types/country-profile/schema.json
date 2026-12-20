@@ -1,0 +1,42 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_geo_country_profiles",
+  "info": {
+    "singularName": "country-profile",
+    "pluralName": "country-profiles",
+    "displayName": "国家差异化档案"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "countryCode": { "type": "string", "required": true, "maxLength": 8 },
+    "countryName": { "type": "string", "localized": true },
+    "language": {
+      "type": "enumeration",
+      "enum": ["en", "ja", "ko", "ru", "zh-CN"],
+      "default": "en"
+    },
+    "visaNotes": { "type": "text", "localized": true },
+    "paymentNotes": { "type": "text", "localized": true },
+    "networkNotes": { "type": "text", "localized": true },
+    "climateNotes": { "type": "text", "localized": true },
+    "currencyNotes": { "type": "text", "localized": true },
+    "transportNotes": { "type": "text", "localized": true },
+    "emergencyNumbers": { "type": "json" },
+    "highlights": { "type": "json" },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

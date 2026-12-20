@@ -1,0 +1,47 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_tour_hotels",
+  "info": {
+    "singularName": "hotel",
+    "pluralName": "hotels",
+    "displayName": "推荐酒店"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true },
+    "title": { "type": "string", "required": true, "localized": true },
+    "summary": { "type": "text", "localized": true },
+    "body": { "type": "blocks", "localized": true },
+    "coverImage": { "type": "media", "multiple": false },
+    "gallery": { "type": "media", "multiple": true },
+    "starRating": { "type": "integer", "default": 4 },
+    "priceLevel": {
+      "type": "enumeration",
+      "enum": ["budget", "mid", "luxury"],
+      "default": "mid"
+    },
+    "priceRangeText": { "type": "string", "localized": true },
+    "district": { "type": "string", "localized": true },
+    "transportToVenueMinutes": { "type": "integer" },
+    "foreignLanguageService": { "type": "boolean", "default": true },
+    "lat": { "type": "float" },
+    "lng": { "type": "float" },
+    "bookingLinks": { "type": "json" },
+    "amenities": { "type": "json" },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

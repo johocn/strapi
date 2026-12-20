@@ -1,0 +1,29 @@
+{
+  "name": "zhao-contract",
+  "version": "1.0.0",
+  "description": "电子签约：合同样本、合同管理、手写签名与 SHA-256 存证档案",
+  "private": true,
+  "keywords": ["strapi", "plugin", "contract", "e-sign"],
+  "type": "commonjs",
+  "exports": {
+    "./package.json": "./package.json",
+    "./strapi-server": {
+      "source": "./server/index.js",
+      "require": "./server/index.js",
+      "default": "./server/index.js"
+    }
+  },
+  "files": ["server"],
+  "scripts": {
+    "verify": "node -e \"require('./server/index.js'); console.log('zhao-contract plugin ok')\"",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "strapi": {
+    "kind": "plugin",
+    "name": "zhao-contract",
+    "displayName": "Zhao Contract",
+    "description": "合同样本 / 合同管理 / 签署存证档案"
+  },
+  "license": "MIT",
+  "author": "zhao yitao <johocn@163.com>"
+}

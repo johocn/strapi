@@ -1,0 +1,30 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_geo_locale_maps",
+  "info": {
+    "singularName": "geo-locale-map",
+    "pluralName": "geo-locale-maps",
+    "displayName": "国家→语言映射"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "countryCode": { "type": "string", "required": true, "unique": true, "maxLength": 8 },
+    "countryName": { "type": "string" },
+    "locale": {
+      "type": "enumeration",
+      "enum": ["en", "ja", "ko", "ru", "zh-CN"],
+      "default": "en",
+      "required": true
+    },
+    "priority": { "type": "integer", "default": 0 },
+    "enabled": { "type": "boolean", "default": true },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

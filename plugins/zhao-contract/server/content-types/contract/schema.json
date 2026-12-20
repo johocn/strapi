@@ -1,0 +1,41 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_contract_contracts",
+  "info": {
+    "singularName": "contract",
+    "pluralName": "contracts",
+    "displayName": "合同"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "code": { "type": "string", "required": true, "unique": true },
+    "templateKey": { "type": "string" },
+    "templateName": { "type": "string" },
+    "title": { "type": "string", "required": true },
+    "partyAName": { "type": "string" },
+    "partyBType": { "type": "enumeration", "enum": ["person", "company"], "default": "person" },
+    "partyBName": { "type": "string", "required": true },
+    "partyBIdNo": { "type": "string" },
+    "startDate": { "type": "string" },
+    "endDate": { "type": "string" },
+    "feePlan": { "type": "string" },
+    "feeLabel": { "type": "string" },
+    "feeDesc": { "type": "text" },
+    "feeAmountCent": { "type": "integer", "default": 0 },
+    "content": { "type": "text" },
+    "status": { "type": "enumeration", "enum": ["pending", "signed", "void"], "default": "pending" },
+    "signerName": { "type": "string" },
+    "signatureImage": { "type": "text" },
+    "signedAt": { "type": "string" },
+    "contentHash": { "type": "string" },
+    "signToken": { "type": "string", "unique": true },
+    "ownerUserDocumentId": { "type": "string" },
+    "siteId": { "type": "string" },
+    "createdBy": { "type": "string" },
+    "voidReason": { "type": "text" }
+  }
+}

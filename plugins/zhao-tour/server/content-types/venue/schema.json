@@ -1,0 +1,60 @@
+{
+  "kind": "collectionType",
+  "collectionName": "zhao_tour_venues",
+  "info": {
+    "singularName": "venue",
+    "pluralName": "venues",
+    "displayName": "比赛场馆"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": { "localized": true },
+    "content-manager": { "visible": true },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true },
+    "title": { "type": "string", "required": true, "localized": true },
+    "summary": { "type": "text", "localized": true },
+    "body": { "type": "blocks", "localized": true },
+    "coverImage": { "type": "media", "multiple": false },
+    "gallery": { "type": "media", "multiple": true },
+    "capacity": { "type": "integer" },
+    "district": { "type": "string" },
+    "addressLocal": { "type": "string" },
+    "addressEn": { "type": "string", "localized": true },
+    "lat": { "type": "float" },
+    "lng": { "type": "float" },
+    "sportsHosted": { "type": "json" },
+    "metroLines": { "type": "json" },
+    "shuttleInfo": { "type": "text", "localized": true },
+    "transportMinutesFromCenter": { "type": "integer" },
+    "accessible": { "type": "boolean", "default": true },
+    "accessibilityNotes": { "type": "text", "localized": true },
+    "nearbyAttractionSlugs": { "type": "json" },
+    "nearbyHotelSlugs": { "type": "json" },
+    "stayAreaLabel": {
+      "type": "string",
+      "localized": true,
+      "description": "选址锚点：片区名（如 Stadium District），用于「住这片区」区块"
+    },
+    "stayIntro": {
+      "type": "text",
+      "localized": true,
+      "description": "选址锚点：住这片区的引导文案（缺失时前端用 i18n 兜底）"
+    },
+    "seoTitle": { "type": "string", "localized": true },
+    "seoDescription": { "type": "text", "localized": true },
+    "ogImage": { "type": "media", "multiple": false },
+    "order": { "type": "integer", "default": 0 },
+    "publishStatus": {
+      "type": "enumeration",
+      "enum": ["draft", "published", "archived"],
+      "default": "published"
+    },
+    "siteDomain": { "type": "string" },
+    "deletedAt": { "type": "datetime" }
+  }
+}
