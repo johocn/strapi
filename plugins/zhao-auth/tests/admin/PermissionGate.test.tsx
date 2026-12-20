@@ -5,7 +5,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { PermissionGate, PermissionButton } from '../../admin/src/components/PermissionGate';
+import { PermissionGate } from '../../admin/src/components/PermissionGate';
 import { PermissionsProvider } from '../../admin/src/context/PermissionsProvider';
 
 jest.mock('../../admin/src/api', () => ({

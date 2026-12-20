@@ -6,13 +6,6 @@ import createRoleManagementService from "../server/src/services/role-management.
 import { ROLE_INHERITANCE, ROLE_HIERARCHY } from "../server/src/services/role-management.service";
 import { getEffectiveRoles } from "../server/src/utils/permission-helpers";
 
-interface MockUser {
-  id: number;
-  email: string;
-  username: string;
-  roles: string[];
-}
-
 function createMockStrapi(): Core.Strapi {
   const mockFindOne = jest.fn();
   const mockUpdate = jest.fn();

@@ -1,7 +1,7 @@
 // admin/src/pages/UserManagementPage.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Modal, Form, Input, Select, message, Card, Space, Tag } from 'antd';
-import { UserOutlined, SearchOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Input, Select, message, Card, Space, Tag } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { fetchUsers, fetchUserDetail, assignRole, revokeRole, updateChannelScope, fetchAssignableRoles } from '../api';
 import { RoleBadge, ChannelScopePicker, PermissionButton } from '../components';
 

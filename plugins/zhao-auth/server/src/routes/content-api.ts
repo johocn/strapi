@@ -46,7 +46,6 @@ export default () => ({
     publicRoute("POST", "/login", "auth.login"),
     publicRoute("POST", "/admin/auth/local", "auth.adminLocal"),
     publicRoute("POST", "/register", "auth.register"),
-    publicRoute("POST", "/reset-password", "auth.resetPassword"),
 
     userRoute("POST", "/auth/switch-tenant", "auth.switchTenant"),
     userRoute("POST", "/auth/sync-sso-profile", "auth.syncSsoProfile"),

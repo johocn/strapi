@@ -2,7 +2,6 @@ import type { Core } from "@strapi/strapi";
 
 const UID = "plugin::zhao-auth.role-channel";
 const CHANNEL_UID = "plugin::zhao-channel.channel";
-const USER_UID = "plugin::users-permissions.user";
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   /**

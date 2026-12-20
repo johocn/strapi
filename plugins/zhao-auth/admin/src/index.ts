@@ -2,8 +2,6 @@
 import pluginId from './pluginId';
 import { LockOutlined } from '@ant-design/icons';
 
-const pluginDescription = '认证授权管理';
-
 export default {
   register(app: any) {
     app.addMenuLink({

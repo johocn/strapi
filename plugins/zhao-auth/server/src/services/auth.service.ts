@@ -100,10 +100,6 @@ async function alignUpUser(strapi: Core.Strapi, ssoId: number, decoded: Record<s
   }
 }
 
-// SSO 开关内存缓存，TTL 5 分钟
-let ssoCache: { enabled: boolean; loginUrl: string; expireAt: number } | null = null;
-const SSO_CACHE_TTL = 5 * 60 * 1000;
-
 // C 端登录后对齐：把 SSO 返回的真实邀请码/昵称/头像写入 up_users（覆盖懒对齐的 U<id> 占位符）。
 // 调用时机：auth-callback 拿到 SSO user 对象（含真实 ownInviteCode）后调 /zhao-auth/v1/auth/sync-sso-profile。
 async function syncSsoProfile(strapi: Core.Strapi, ssoId: number, data: {

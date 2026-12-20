@@ -6,11 +6,30 @@
  *
  * 必须在 is-authenticated 之后、has-permission 之前执行
  */
+const SITE_CONFIG_UID = "plugin::zhao-common.site-config";
+
 const tenantContextInjector = async (policyContext: any, config: any, { strapi }: { strapi: any }) => {
   const user = policyContext.state?.user;
   const currentTenantId = (user as any)?.currentTenantId;
   if (currentTenantId) {
-    policyContext.state.siteDocumentId = currentTenantId;
+    const value = String(currentTenantId);
+    // 内容服务按数字 siteId 过滤、公开配置按 siteDocumentId，二者必须同步覆盖
+    try {
+      const query = strapi?.db?.query(SITE_CONFIG_UID);
+      let site = query ? await query.findOne({ where: { documentId: value } }) : null;
+      if (!site && /^\d+$/.test(value) && query) {
+        site = await query.findOne({ where: { id: Number(value) } });
+      }
+      if (site) {
+        policyContext.state.siteDocumentId = site.documentId;
+        policyContext.state.siteId = site.id;
+      } else {
+        policyContext.state.siteDocumentId = value;
+      }
+    } catch (error) {
+      policyContext.state.siteDocumentId = value;
+      strapi?.log?.warn?.(`[tenant-context-injector] 站点查询失败: ${error}`);
+    }
   }
   // 非阻断策略，始终放行
   return true;

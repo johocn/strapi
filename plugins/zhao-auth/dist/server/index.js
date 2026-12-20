@@ -2411,21 +2411,52 @@ const roleManagementService = ({ strapi: strapi2 }) => {
     }
     return Array.from(ownedSet);
   }
-  async function resolveTenantUserIds(operatorId, _tenantDocumentId) {
+  async function resolveTenantUserIds(operatorId, tenantDocumentId) {
     try {
-      const operatorChannels = await strapi2.db.query("plugin::zhao-channel.channel-member").findMany({
-        where: { user: operatorId, isCurrent: true },
-        populate: { channel: { select: ["id"] } }
-      });
-      const operatorChannelIds = operatorChannels.map((cm) => cm.channel?.id).filter(Boolean);
-      if (operatorChannelIds.length === 0) return null;
-      const targetMembers = await strapi2.db.query("plugin::zhao-channel.channel-member").findMany({
-        where: { channel: { id: { $in: operatorChannelIds } } },
+      let tenantChannelIds = [];
+      if (tenantDocumentId) {
+        const site = await strapi2.db.query("plugin::zhao-common.site-config").findOne({
+          where: { documentId: tenantDocumentId },
+          populate: { channels: { select: ["id"] } }
+        });
+        tenantChannelIds = (site?.channels || []).map((ch) => ch?.id || ch).filter((id) => typeof id === "number");
+      }
+      if (tenantChannelIds.length === 0) {
+        const uc = await strapi2.db.query("plugin::zhao-channel.user-channel").findMany({
+          where: { user: operatorId },
+          populate: { channel: { select: ["id"] } }
+        });
+        tenantChannelIds = uc.map((x) => x.channel?.id || x.channel).filter((id) => typeof id === "number");
+        if (tenantChannelIds.length === 0) {
+          const cm = await strapi2.db.query("plugin::zhao-channel.channel-member").findMany({
+            where: { user: operatorId, isCurrent: true },
+            populate: { channel: { select: ["id"] } }
+          });
+          tenantChannelIds = cm.map((x) => x.channel?.id).filter((id) => typeof id === "number");
+        }
+      }
+      if (tenantChannelIds.length === 0) return [];
+      const ids = /* @__PURE__ */ new Set();
+      const userChannels = await strapi2.db.query("plugin::zhao-channel.user-channel").findMany({
+        where: { channel: { id: { $in: tenantChannelIds } } },
         populate: { user: { select: ["id"] } }
       });
-      return targetMembers.map((m) => m.user?.id).filter((id) => id != null);
+      userChannels.forEach((uc) => {
+        const id = uc.user?.id || uc.user;
+        if (typeof id === "number") ids.add(id);
+      });
+      const members = await strapi2.db.query("plugin::zhao-channel.channel-member").findMany({
+        where: { channel: { id: { $in: tenantChannelIds } } },
+        populate: { user: { select: ["id"] } }
+      });
+      members.forEach((m) => {
+        const id = m.user?.id || m.user;
+        if (typeof id === "number") ids.add(id);
+      });
+      ids.add(operatorId);
+      return Array.from(ids);
     } catch {
-      return null;
+      return [];
     }
   }
   async function getUserEffectivePermissions(userId) {
@@ -2503,7 +2534,7 @@ const roleManagementService = ({ strapi: strapi2 }) => {
         const operatorRoles = Array.isArray(operator?.zhaoRoles) ? operator.zhaoRoles.map((r) => typeof r === "string" ? r : r?.role || r?.name || r?.type).filter((r) => r && r.trim()) : [];
         const isAdmin = operatorRoles.includes("admin");
         if (!isAdmin) {
-          tenantUserIds = await resolveTenantUserIds(operatorId);
+          tenantUserIds = await resolveTenantUserIds(operatorId, tenantDocumentId);
           if (tenantUserIds && tenantUserIds.length > 0) {
             where.id = { $in: tenantUserIds };
           } else if (tenantUserIds && tenantUserIds.length === 0) {

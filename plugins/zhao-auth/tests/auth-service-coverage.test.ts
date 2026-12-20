@@ -1,6 +1,6 @@
 import type { Core } from "@strapi/strapi";
 import authServiceFactory from "../server/src/services/auth.service";
-import type { AuthService, AuthUser, PolicyConfig, PolicyHandler } from "../server/src/utils/types";
+import type { AuthService, PolicyHandler } from "../server/src/utils/types";
 
 interface AuthServiceWithRegister extends AuthService {
   registerPolicy: (name: string, handler: PolicyHandler) => void;

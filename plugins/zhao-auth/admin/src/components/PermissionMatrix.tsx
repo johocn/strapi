@@ -1,6 +1,6 @@
 // admin/src/components/PermissionMatrix.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Checkbox, Button, Card, Space, message, Tag, Input, Tooltip } from 'antd';
+import { Table, Checkbox, Button, Card, Space, message, Tag, Input } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { fetchPermissionMatrix, updateRolePermissions, resetRolePermissions, fetchAllActions } from '../api';
 

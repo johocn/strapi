@@ -34,7 +34,7 @@ const isAuthenticated = async (policyContext: any, config: any, { strapi }: { st
     // 先用 zhao-auth 的 JWT service 验证（本地登录 token）
     try {
       const jwtService = strapi.plugin("zhao-auth").service("jwt");
-      const decoded = await jwtService.verify(token);
+      await jwtService.verify(token);
       const authService = strapi.plugin("zhao-auth").service("auth");
       const user = await authService.authenticate(token);
       ctx.state.user = user;

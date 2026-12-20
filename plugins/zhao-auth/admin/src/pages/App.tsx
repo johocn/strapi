@@ -4,7 +4,6 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
 import { UserOutlined, SafetyOutlined, AuditOutlined } from '@ant-design/icons';
 import { PermissionsProvider, useMyPermissions } from '../context/PermissionsProvider';
-import { PermissionGate } from '../components/PermissionGate';
 import UserManagementPage from './UserManagementPage';
 import PermissionMatrixPage from './PermissionMatrixPage';
 import AuditLogPage from './AuditLogPage';

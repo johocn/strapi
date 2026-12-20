@@ -1,5 +1,4 @@
 // tests/bootstrap/init-default-roles.test.ts
-import { DEFAULT_ROLE_PERMISSIONS } from '../../server/src/permissions';
 
 const mockFindOne = jest.fn();
 const mockCreate = jest.fn();
@@ -35,7 +34,7 @@ describe('initDefaultRoles with seedVersion', () => {
   it('creates role when not exists', async () => {
     mockFindOne.mockResolvedValue(null);
     const { initDefaultRoles } = require('../../server/src/services/permission.service');
-    const results = await initDefaultRoles(mockStrapi);
+    await initDefaultRoles(mockStrapi);
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -35,8 +35,6 @@ export const ROLE_INHERITANCE: Record<string, string[]> = {
 
 const ABSOLUTE_CORE_ROLES = ["admin", "user"];
 
-const CONDITIONAL_CORE_ROLES = ["channel-admin", "plugin-manager", "instructor"];
-
 function isProtected(
   assignment: { role: string; assignedByRole: string },
   operatorRoles: string[]
@@ -238,29 +236,67 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
    */
   async function resolveTenantUserIds(
     operatorId: number,
-    _tenantDocumentId?: string
+    tenantDocumentId?: string
   ): Promise<number[] | null> {
     try {
-      // 1. 查操作者的当前渠道（isCurrent=true 的 channel-member 记录）
-      const operatorChannels = await strapi.db.query("plugin::zhao-channel.channel-member").findMany({
-        where: { user: operatorId, isCurrent: true },
-        populate: { channel: { select: ["id"] } },
-      });
-      const operatorChannelIds = operatorChannels
-        .map((cm: any) => cm.channel?.id)
-        .filter(Boolean);
-      if (operatorChannelIds.length === 0) return null;
+      // 优先按「当前租户的渠道」聚合用户（租户隔离的正确链路）：
+      //   site-config(documentId) -> channels(zhao_channels_sites_lnk)
+      //   -> channel-member / user-channel -> user
+      let tenantChannelIds: number[] = [];
+      if (tenantDocumentId) {
+        const site: any = await strapi.db.query("plugin::zhao-common.site-config").findOne({
+          where: { documentId: tenantDocumentId },
+          populate: { channels: { select: ["id"] } },
+        });
+        tenantChannelIds = (site?.channels || [])
+          .map((ch: any) => ch?.id || ch)
+          .filter((id: any) => typeof id === "number");
+      }
 
-      // 2. 查这些渠道下的所有成员
-      const targetMembers = await strapi.db.query("plugin::zhao-channel.channel-member").findMany({
-        where: { channel: { id: { $in: operatorChannelIds } } },
+      // 兜底：若顶层未拿到站点渠道，退回操作者自身绑定的渠道（user_channels + channel-member）
+      if (tenantChannelIds.length === 0) {
+        const uc = await strapi.db.query("plugin::zhao-channel.user-channel").findMany({
+          where: { user: operatorId },
+          populate: { channel: { select: ["id"] } },
+        });
+        tenantChannelIds = uc.map((x: any) => x.channel?.id || x.channel).filter((id: any) => typeof id === "number");
+        if (tenantChannelIds.length === 0) {
+          const cm = await strapi.db.query("plugin::zhao-channel.channel-member").findMany({
+            where: { user: operatorId, isCurrent: true },
+            populate: { channel: { select: ["id"] } },
+          });
+          tenantChannelIds = cm.map((x: any) => x.channel?.id).filter((id: any) => typeof id === "number");
+        }
+      }
+
+      // 没有任何渠道可依据：返回空数组（调用方会返回空列表，绝不 fallback 全表）
+      if (tenantChannelIds.length === 0) return [];
+
+      const ids = new Set<number>();
+      // 源 1：user-channel（Sl123456/shao 等后台账号走这里）
+      const userChannels = await strapi.db.query("plugin::zhao-channel.user-channel").findMany({
+        where: { channel: { id: { $in: tenantChannelIds } } },
         populate: { user: { select: ["id"] } },
       });
-      return targetMembers
-        .map((m: any) => m.user?.id)
-        .filter((id: any) => id != null) as number[];
+      userChannels.forEach((uc: any) => {
+        const id = uc.user?.id || uc.user;
+        if (typeof id === "number") ids.add(id);
+      });
+      // 源 2：channel-member（C 端跳舞用户走这里）
+      const members = await strapi.db.query("plugin::zhao-channel.channel-member").findMany({
+        where: { channel: { id: { $in: tenantChannelIds } } },
+        populate: { user: { select: ["id"] } },
+      });
+      members.forEach((m: any) => {
+        const id = m.user?.id || m.user;
+        if (typeof id === "number") ids.add(id);
+      });
+      // 始终包含操作者本人
+      ids.add(operatorId);
+      return Array.from(ids);
     } catch {
-      return null;
+      // 查询异常时返回空数组（安全优先：宁可不展示，也不跨租户泄露）
+      return [];
     }
   }
 
@@ -357,7 +393,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     }
 
     // 租户过滤：非 admin 只看当前租户用户
-    let tenantUserIds: number[] | null = null;
+    let tenantUserIds: number[] | null;
     if (operatorId) {
       const operator = await strapi.db.query(USER_UID).findOne({
         where: { id: operatorId },
@@ -827,13 +863,13 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       if (!isAdmin && !ownedSet.has(role)) continue;
 
       // 来源标注（复用 annotateUserRoles 逻辑：把 operator 当作用户来标注）
-      let source: "core" | "auto" | "explicit" = "explicit";
+      let source: "core" | "auto" | "explicit";
       if (isAdmin) {
         source = "explicit";
       } else {
         const CORE_ROLES = ["channel-admin", "instructor", "user", "plugin-manager", "admin"];
         // 计算自动授权角色
-        let autoRoles = new Set<string>();
+        const autoRoles = new Set<string>();
         try {
           const moduleVisibility = await strapi
             .plugin("zhao-auth")
