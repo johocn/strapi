@@ -1,0 +1,100 @@
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+
+const nodeGlobals = {
+  console: 'readonly',
+  process: 'readonly',
+  Buffer: 'readonly',
+  __dirname: 'readonly',
+  __filename: 'readonly',
+  module: 'readonly',
+  require: 'readonly',
+  exports: 'readonly',
+  global: 'readonly',
+  setTimeout: 'readonly',
+  clearTimeout: 'readonly',
+  setInterval: 'readonly',
+  clearInterval: 'readonly',
+  setImmediate: 'readonly',
+  clearImmediate: 'readonly',
+  URL: 'readonly',
+  URLSearchParams: 'readonly',
+  fetch: 'readonly',
+  TextEncoder: 'readonly',
+  TextDecoder: 'readonly',
+};
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/dist.bak*/**',
+      '**/dist_*/**',
+      '**/build/**',
+      '**/.tmp/**',
+      '**/.cache/**',
+      '**/.strapi/**',
+      'public/**',
+      'web-games/**',
+      'scripts/archive/**',
+      '**/*.d.ts',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ['**/*.{js,cjs,mjs,jsx,ts,tsx}'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: nodeGlobals,
+    },
+    rules: {
+      // 由 TypeScript 负责未定义检查，避免 JS/TS 规则重复报错
+      'no-undef': 'off',
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        {
+          args: 'none',
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrors: 'none',
+          ignoreRestSiblings: true,
+        },
+      ],
+
+      // 存量代码常见写法，先降级为不阻塞
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-require-imports': 'off',
+      '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/no-namespace': 'off',
+      '@typescript-eslint/no-unused-expressions': 'off',
+      '@typescript-eslint/no-unsafe-function-type': 'off',
+      '@typescript-eslint/no-wrapper-object-types': 'off',
+      '@typescript-eslint/no-this-alias': 'off',
+      '@typescript-eslint/triple-slash-reference': 'off',
+      '@typescript-eslint/prefer-as-const': 'off',
+
+      'no-empty': ['warn', { allowEmptyCatch: true }],
+      'no-fallthrough': 'warn',
+      'no-useless-escape': 'off',
+      'no-control-regex': 'off',
+      'no-misleading-character-class': 'off',
+      'no-async-promise-executor': 'off',
+      'no-prototype-builtins': 'off',
+      'no-case-declarations': 'off',
+      'no-constant-condition': ['warn', { checkLoops: false }],
+      'no-constant-binary-expression': 'warn',
+      'no-self-assign': 'warn',
+      'no-unused-labels': 'warn',
+      'no-useless-assignment': 'warn',
+      'no-useless-catch': 'warn',
+      'no-extra-boolean-cast': 'warn',
+      'prefer-const': 'warn',
+      'preserve-caught-error': 'warn',
+      '@typescript-eslint/ban-ts-comment': 'warn',
+    },
+  },
+);

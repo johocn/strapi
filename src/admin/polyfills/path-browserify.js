@@ -304,8 +304,8 @@ export default {
     const ret = { root: '', dir: '', base: '', ext: '', name: '' }
     if (path.length === 0) return ret
     let code = path.charCodeAt(0)
-    let isAbsolute = (code === 47)
-    let start = isAbsolute ? 1 : 0
+    const isAbsolute = (code === 47)
+    const start = isAbsolute ? 1 : 0
     let startDot = -1
     let startPart = 0
     let end = -1

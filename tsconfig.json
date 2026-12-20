@@ -34,6 +34,8 @@
     ".tmp/",
     ".strapi/",
     "plugins/",
+    // 独立的 Vite 子项目，不参与 Strapi 构建
+    "web-games/",
     // Do not include admin files in the server compilation
     "src/admin/",
     // Do not include test files
