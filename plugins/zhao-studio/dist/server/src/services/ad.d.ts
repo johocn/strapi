@@ -10,7 +10,10 @@ declare const _default: ({ strapi }: {
         contents: any;
     }>;
     getAllZones(siteDomain?: string, siteDocumentId?: string): Promise<any[]>;
-    listZones(query?: any): Promise<{
+    listZones(query?: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<{
         records: any;
         meta: {
             pagination: {
@@ -21,14 +24,26 @@ declare const _default: ({ strapi }: {
             };
         };
     }>;
-    createZone(data: any): Promise<import('@strapi/types/dist/modules/documents').AnyDocument>;
-    findOneZone(documentId: string): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
-    updateZone(documentId: string, data: any): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
-    deleteZone(documentId: string): Promise<{
-        documentId: import('@strapi/types/dist/modules/documents').ID;
-        entries: import('@strapi/types/dist/modules/documents').Result<TContentTypeUID, TParams>[];
-    }>;
-    listContents(query?: any): Promise<{
+    createZone(data: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<import('@strapi/types/dist/modules/documents').AnyDocument>;
+    findOneZone(documentId: string, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<any>;
+    updateZone(documentId: string, data: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
+    deleteZone(documentId: string, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<boolean>;
+    listContents(query?: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<{
         records: any;
         meta: {
             pagination: {
@@ -39,13 +54,22 @@ declare const _default: ({ strapi }: {
             };
         };
     }>;
-    createContent(data: any): Promise<import('@strapi/types/dist/modules/documents').AnyDocument>;
-    findOneContent(documentId: string): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
-    updateContent(documentId: string, data: any): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
-    deleteContent(documentId: string): Promise<{
-        documentId: import('@strapi/types/dist/modules/documents').ID;
-        entries: import('@strapi/types/dist/modules/documents').Result<TContentTypeUID, TParams>[];
-    }>;
+    createContent(data: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<import('@strapi/types/dist/modules/documents').AnyDocument>;
+    findOneContent(documentId: string, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<any>;
+    updateContent(documentId: string, data: any, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<import('@strapi/types/dist/modules/documents').AnyDocument | null>;
+    deleteContent(documentId: string, opts?: {
+        siteDocumentId?: string;
+        isAdmin?: boolean;
+    }): Promise<boolean>;
 };
 export default _default;
 //# sourceMappingURL=ad.d.ts.map

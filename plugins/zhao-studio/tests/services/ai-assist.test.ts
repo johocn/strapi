@@ -1,7 +1,5 @@
 // tests/services/ai-assist.test.ts
 
-import aiAssist from '../../server/src/services/ai-assist';
-
 describe('AI Assist Service', () => {
   test('callAI should throw error when disabled', async () => {
     // Mock test - 实际测试需要完整的 Strapi 环境

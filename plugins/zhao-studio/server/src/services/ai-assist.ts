@@ -45,7 +45,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       }
     } catch (error) {
       const errorType = identifyAIErrorType(error);
-      throw new Error(errorType.message);
+      throw new Error(errorType.message, { cause: error });
     }
   },
 

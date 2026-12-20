@@ -35,7 +35,6 @@ const { Worker } = require('bullmq');
 const {
   detectContentType,
   inferContentTypeFromScheduleLnk,
-  CONTENT_UID,
   createPublishRecord,
 } = require('../../server/src/utils/publish-helpers');
 const { registerWorker } = require('../../server/src/utils/queue');

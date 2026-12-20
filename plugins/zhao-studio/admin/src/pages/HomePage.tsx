@@ -2,7 +2,7 @@ import React from 'react';
 import { Row, Col, Typography, Card, Space } from 'antd';
 import OverviewCard from '../components/OverviewCard';
 
-const { Title, Paragraph, Text } = Typography;
+const { Title, Paragraph } = Typography;
 
 const HomePage = () => {
   return (

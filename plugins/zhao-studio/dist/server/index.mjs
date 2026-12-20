@@ -1009,28 +1009,43 @@ const analytics$1 = ({ strapi: strapi2 }) => ({
     const log = await analyticsService.trackUserRegister(data2);
     ctx.body = { data: log };
   },
+  _tenantOpts(ctx) {
+    const roles = ctx.state?.user?.zhaoRoles;
+    const isAdmin = Array.isArray(roles) ? roles.includes("admin") : ctx.state?.user?.role?.type === "admin";
+    return { siteDocumentId: ctx.state?.siteDocumentId, isAdmin };
+  },
   async listAdSlots(ctx) {
     const analyticsService = strapi2.plugin("zhao-studio").service("analytics");
-    const adSlots = await analyticsService.listAdSlots();
+    const adSlots = await analyticsService.listAdSlots(this._tenantOpts(ctx));
     ctx.body = { data: adSlots };
   },
   async createAdSlot(ctx) {
     const { data: data2 } = ctx.request.body;
     const analyticsService = strapi2.plugin("zhao-studio").service("analytics");
-    const adSlot2 = await analyticsService.createAdSlot(data2);
+    const adSlot2 = await analyticsService.createAdSlot(data2, this._tenantOpts(ctx));
     ctx.body = { data: adSlot2 };
   },
   async updateAdSlot(ctx) {
     const { id } = ctx.params;
     const { data: data2 } = ctx.request.body;
     const analyticsService = strapi2.plugin("zhao-studio").service("analytics");
-    const adSlot2 = await analyticsService.updateAdSlot(id, data2);
+    const adSlot2 = await analyticsService.updateAdSlot(id, data2, this._tenantOpts(ctx));
+    if (!adSlot2) {
+      ctx.status = 404;
+      ctx.body = { error: { code: "AD_001", message: "Ad slot not found" } };
+      return;
+    }
     ctx.body = { data: adSlot2 };
   },
   async deleteAdSlot(ctx) {
     const { id } = ctx.params;
     const analyticsService = strapi2.plugin("zhao-studio").service("analytics");
-    await analyticsService.deleteAdSlot(id);
+    const ok = await analyticsService.deleteAdSlot(id, this._tenantOpts(ctx));
+    if (!ok) {
+      ctx.status = 404;
+      ctx.body = { error: { code: "AD_001", message: "Ad slot not found" } };
+      return;
+    }
     ctx.body = { data: { success: true } };
   },
   async getOverview(ctx) {
@@ -1090,7 +1105,16 @@ const analytics$1 = ({ strapi: strapi2 }) => ({
     ctx.body = { data: stats };
   },
   async findOneAdSlot(ctx) {
-    const slot = await strapi2.documents("plugin::zhao-studio.ad-slot").findOne({ documentId: ctx.params.id });
+    const analyticsService = strapi2.plugin("zhao-studio").service("analytics");
+    const slot = await analyticsService.findAdSlot(ctx.params.id);
+    const opts = this._tenantOpts(ctx);
+    const s = slot?.site;
+    const docId = typeof s === "object" ? s?.documentId : void 0;
+    if (!opts.isAdmin && docId !== opts.siteDocumentId) {
+      ctx.status = 404;
+      ctx.body = { error: { code: "AD_001", message: "Ad slot not found" } };
+      return;
+    }
     ctx.body = { data: slot };
   }
 });
@@ -1319,160 +1343,179 @@ const channelReport$1 = ({ strapi: strapi2 }) => ({
     ctx.body = { data: result };
   }
 });
-const ad$1 = ({ strapi: strapi2 }) => ({
-  // Public: Get ad zone by position
-  async getZoneByPosition(ctx) {
-    try {
-      const { position } = ctx.params;
-      const { site } = ctx.query;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const result = await adService.getZoneByPosition(
-        position,
-        site,
-        ctx.state?.siteDocumentId
-      );
-      ctx.body = { data: result };
-    } catch (err) {
-      console.error("[AD_DIAG]", err?.name, err?.message, err?.stack);
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: "Internal error: " + (err?.message || err) } };
-    }
-  },
-  // Public: Get all active zones
-  async getAllZones(ctx) {
-    try {
-      const { site } = ctx.query;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const zones = await adService.getAllZones(site, ctx.state?.siteDocumentId);
-      ctx.body = { data: zones };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: "Internal error" } };
-    }
-  },
-  // Admin: Zone CRUD
-  async listZones(ctx) {
-    try {
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const result = await adService.listZones(ctx.query);
-      ctx.body = { data: result.records, meta: result.meta };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
-    }
-  },
-  async createZone(ctx) {
-    try {
-      const { data: data2 } = ctx.request.body;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const zone = await adService.createZone(data2);
-      ctx.body = { data: zone };
-    } catch (err) {
-      ctx.status = 400;
-      ctx.body = { error: { code: "AD_400", message: err.message } };
-    }
-  },
-  async findOneZone(ctx) {
-    try {
-      const { id } = ctx.params;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const zone = await adService.findOneZone(id);
-      if (!zone) {
-        ctx.status = 404;
-        ctx.body = { error: { code: "AD_001", message: "Zone not found" } };
-        return;
+const ad$1 = ({ strapi: strapi2 }) => {
+  const tenantOpts = (ctx) => ({
+    siteDocumentId: ctx.state?.siteDocumentId,
+    isAdmin: (() => {
+      const roles = ctx.state?.user?.zhaoRoles;
+      return Array.isArray(roles) ? roles.includes("admin") : ctx.state?.user?.role?.type === "admin";
+    })()
+  });
+  return {
+    // Public: Get ad zone by position
+    async getZoneByPosition(ctx) {
+      try {
+        const { position } = ctx.params;
+        const { site } = ctx.query;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const result = await adService.getZoneByPosition(
+          position,
+          site,
+          ctx.state?.siteDocumentId
+        );
+        ctx.body = { data: result };
+      } catch (err) {
+        console.error("[AD_DIAG]", err?.name, err?.message, err?.stack);
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: "Internal error: " + (err?.message || err) } };
       }
-      ctx.body = { data: zone };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
-    }
-  },
-  async updateZone(ctx) {
-    try {
-      const { id } = ctx.params;
-      const { data: data2 } = ctx.request.body;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const zone = await adService.updateZone(id, data2);
-      ctx.body = { data: zone };
-    } catch (err) {
-      ctx.status = 400;
-      ctx.body = { error: { code: "AD_400", message: err.message } };
-    }
-  },
-  async deleteZone(ctx) {
-    try {
-      const { id } = ctx.params;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      await adService.deleteZone(id);
-      ctx.body = { data: { success: true } };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
-    }
-  },
-  // Admin: Content CRUD
-  async listContents(ctx) {
-    try {
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const result = await adService.listContents(ctx.query);
-      ctx.body = { data: result.records, meta: result.meta };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
-    }
-  },
-  async createContent(ctx) {
-    try {
-      const { data: data2 } = ctx.request.body;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const content = await adService.createContent(data2);
-      ctx.body = { data: content };
-    } catch (err) {
-      ctx.status = 400;
-      ctx.body = { error: { code: "AD_400", message: err.message } };
-    }
-  },
-  async findOneContent(ctx) {
-    try {
-      const { id } = ctx.params;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const content = await adService.findOneContent(id);
-      if (!content) {
-        ctx.status = 404;
-        ctx.body = { error: { code: "AD_002", message: "Content not found" } };
-        return;
+    },
+    // Public: Get all active zones
+    async getAllZones(ctx) {
+      try {
+        const { site } = ctx.query;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const zones = await adService.getAllZones(site, ctx.state?.siteDocumentId);
+        ctx.body = { data: zones };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: "Internal error" } };
       }
-      ctx.body = { data: content };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
+    },
+    // Admin: Zone CRUD
+    async listZones(ctx) {
+      try {
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const result = await adService.listZones(ctx.query, tenantOpts(ctx));
+        ctx.body = { data: result.records, meta: result.meta };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
+    },
+    async createZone(ctx) {
+      try {
+        const { data: data2 } = ctx.request.body;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const zone = await adService.createZone(data2, tenantOpts(ctx));
+        ctx.body = { data: zone };
+      } catch (err) {
+        ctx.status = 400;
+        ctx.body = { error: { code: "AD_400", message: err.message } };
+      }
+    },
+    async findOneZone(ctx) {
+      try {
+        const { id } = ctx.params;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const zone = await adService.findOneZone(id, tenantOpts(ctx));
+        if (!zone) {
+          ctx.status = 404;
+          ctx.body = { error: { code: "AD_001", message: "Zone not found" } };
+          return;
+        }
+        ctx.body = { data: zone };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
+    },
+    async updateZone(ctx) {
+      try {
+        const { id } = ctx.params;
+        const { data: data2 } = ctx.request.body;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const zone = await adService.updateZone(id, data2, tenantOpts(ctx));
+        ctx.body = { data: zone };
+      } catch (err) {
+        ctx.status = 400;
+        ctx.body = { error: { code: "AD_400", message: err.message } };
+      }
+    },
+    async deleteZone(ctx) {
+      try {
+        const { id } = ctx.params;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const ok = await adService.deleteZone(id, tenantOpts(ctx));
+        if (!ok) {
+          ctx.status = 404;
+          ctx.body = { error: { code: "AD_001", message: "Zone not found" } };
+          return;
+        }
+        ctx.body = { data: { success: true } };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
+    },
+    // Admin: Content CRUD
+    async listContents(ctx) {
+      try {
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const result = await adService.listContents(ctx.query, tenantOpts(ctx));
+        ctx.body = { data: result.records, meta: result.meta };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
+    },
+    async createContent(ctx) {
+      try {
+        const { data: data2 } = ctx.request.body;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const content = await adService.createContent(data2, tenantOpts(ctx));
+        ctx.body = { data: content };
+      } catch (err) {
+        ctx.status = 400;
+        ctx.body = { error: { code: "AD_400", message: err.message } };
+      }
+    },
+    async findOneContent(ctx) {
+      try {
+        const { id } = ctx.params;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const content = await adService.findOneContent(id, tenantOpts(ctx));
+        if (!content) {
+          ctx.status = 404;
+          ctx.body = { error: { code: "AD_002", message: "Content not found" } };
+          return;
+        }
+        ctx.body = { data: content };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
+    },
+    async updateContent(ctx) {
+      try {
+        const { id } = ctx.params;
+        const { data: data2 } = ctx.request.body;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const content = await adService.updateContent(id, data2, tenantOpts(ctx));
+        ctx.body = { data: content };
+      } catch (err) {
+        ctx.status = 400;
+        ctx.body = { error: { code: "AD_400", message: err.message } };
+      }
+    },
+    async deleteContent(ctx) {
+      try {
+        const { id } = ctx.params;
+        const adService = strapi2.plugin("zhao-studio").service("ad");
+        const ok = await adService.deleteContent(id, tenantOpts(ctx));
+        if (!ok) {
+          ctx.status = 404;
+          ctx.body = { error: { code: "AD_002", message: "Content not found" } };
+          return;
+        }
+        ctx.body = { data: { success: true } };
+      } catch (err) {
+        ctx.status = 500;
+        ctx.body = { error: { code: "AD_500", message: err.message } };
+      }
     }
-  },
-  async updateContent(ctx) {
-    try {
-      const { id } = ctx.params;
-      const { data: data2 } = ctx.request.body;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      const content = await adService.updateContent(id, data2);
-      ctx.body = { data: content };
-    } catch (err) {
-      ctx.status = 400;
-      ctx.body = { error: { code: "AD_400", message: err.message } };
-    }
-  },
-  async deleteContent(ctx) {
-    try {
-      const { id } = ctx.params;
-      const adService = strapi2.plugin("zhao-studio").service("ad");
-      await adService.deleteContent(id);
-      ctx.body = { data: { success: true } };
-    } catch (err) {
-      ctx.status = 500;
-      ctx.body = { error: { code: "AD_500", message: err.message } };
-    }
-  }
-});
+  };
+};
 const poster$1 = ({ strapi: strapi2 }) => ({
   // Public: Get template by code
   async getTemplate(ctx) {
@@ -22030,20 +22073,48 @@ const analytics = ({ strapi: strapi2 }) => ({
     });
     return registerLog;
   },
-  async listAdSlots() {
-    const adSlots = await strapi2.documents("plugin::zhao-studio.ad-slot").findMany();
+  // 广告位租户隔离辅助
+  _adSlotInScope(record, siteDocumentId) {
+    if (!siteDocumentId) return true;
+    if (!record) return false;
+    const s = record.site;
+    const docId = typeof s === "object" ? s?.documentId : void 0;
+    return docId === siteDocumentId;
+  },
+  async listAdSlots(opts = {}) {
+    const filters2 = {};
+    if (!opts.isAdmin && opts.siteDocumentId) {
+      filters2.site = { documentId: { $eq: opts.siteDocumentId } };
+    }
+    const adSlots = await strapi2.documents("plugin::zhao-studio.ad-slot").findMany({ filters: filters2, populate: { site: true } });
     return adSlots;
   },
-  async createAdSlot(data2) {
-    const adSlot2 = await strapi2.documents("plugin::zhao-studio.ad-slot").create({ data: data2 });
+  async createAdSlot(data2, opts = {}) {
+    const payload = { ...data2 };
+    if (!opts.isAdmin && opts.siteDocumentId && !payload.site) payload.site = opts.siteDocumentId;
+    const adSlot2 = await strapi2.documents("plugin::zhao-studio.ad-slot").create({ data: payload });
     return adSlot2;
   },
-  async updateAdSlot(id, data2) {
-    const adSlot2 = await strapi2.documents("plugin::zhao-studio.ad-slot").update({ documentId: id, data: data2 });
-    return adSlot2;
+  async findAdSlot(id) {
+    return await strapi2.documents("plugin::zhao-studio.ad-slot").findOne({ documentId: id, populate: { site: true } });
   },
-  async deleteAdSlot(id) {
+  async updateAdSlot(id, data2, opts = {}) {
+    if (!opts.isAdmin) {
+      const existing = await this.findAdSlot(id);
+      if (!this._adSlotInScope(existing, opts.siteDocumentId)) return null;
+      const payload = { ...data2 };
+      delete payload.site;
+      return await strapi2.documents("plugin::zhao-studio.ad-slot").update({ documentId: id, data: payload });
+    }
+    return await strapi2.documents("plugin::zhao-studio.ad-slot").update({ documentId: id, data: data2 });
+  },
+  async deleteAdSlot(id, opts = {}) {
+    if (!opts.isAdmin) {
+      const existing = await this.findAdSlot(id);
+      if (!this._adSlotInScope(existing, opts.siteDocumentId)) return false;
+    }
     await strapi2.documents("plugin::zhao-studio.ad-slot").delete({ documentId: id });
+    return true;
   },
   async getOverview(params) {
     const summaries = await strapi2.documents("plugin::zhao-studio.stat-summary").findMany({
@@ -22875,63 +22946,38 @@ const channelReport = ({ strapi: strapi2 }) => {
     }
   };
 };
-const ad = ({ strapi: strapi2 }) => ({
-  // Public: Get active ad zone by position with its active contents
-  async getZoneByPosition(position, siteDomain, siteDocumentId) {
-    const filters2 = { position, isActive: true };
-    if (siteDocumentId) {
-      filters2.site = { documentId: { $eq: siteDocumentId } };
-    } else if (siteDomain) {
-      const siteConfig = await strapi2.db.query("plugin::zhao-common.site-config").findOne({
-        where: { domain: siteDomain }
+const ad = ({ strapi: strapi2 }) => {
+  const withSiteFilter = (filters2, siteDocumentId) => {
+    if (!siteDocumentId) return filters2;
+    return { ...filters2 || {}, site: { documentId: { $eq: siteDocumentId } } };
+  };
+  const belongsToSite = (record, siteDocumentId) => {
+    if (!siteDocumentId) return true;
+    if (!record) return false;
+    const recSite = record.site;
+    const docId = typeof recSite === "object" ? recSite?.documentId : void 0;
+    return docId === siteDocumentId;
+  };
+  return {
+    // Public: Get active ad zone by position with its active contents
+    async getZoneByPosition(position, siteDomain, siteDocumentId) {
+      const filters2 = { position, isActive: true };
+      if (siteDocumentId) {
+        filters2.site = { documentId: { $eq: siteDocumentId } };
+      } else if (siteDomain) {
+        const siteConfig = await strapi2.db.query("plugin::zhao-common.site-config").findOne({
+          where: { domain: siteDomain }
+        });
+        if (siteConfig) filters2.site = { documentId: { $eq: siteConfig.documentId } };
+      }
+      const zones = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany({
+        filters: filters2,
+        populate: { adContents: true, site: true },
+        limit: 1
       });
-      if (siteConfig) filters2.site = { documentId: { $eq: siteConfig.documentId } };
-    }
-    const zones = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany({
-      filters: filters2,
-      populate: { adContents: true, site: true },
-      limit: 1
-    });
-    if (!zones || zones.length === 0) return { zone: null, contents: [] };
-    const zone = zones[0];
-    const now = /* @__PURE__ */ new Date();
-    let contents2 = (zone.adContents || []).filter((c) => {
-      if (!c.isActive) return false;
-      if (c.startAt && new Date(c.startAt) > now) return false;
-      if (c.endAt && new Date(c.endAt) < now) return false;
-      return true;
-    });
-    contents2.sort((a, b) => {
-      if (b.priority !== a.priority) return b.priority - a.priority;
-      return a.sortOrder - b.sortOrder;
-    });
-    if (zone.displayMode === "single") {
-      contents2 = contents2.slice(0, 1);
-    } else if (zone.displayMode === "rotation" && contents2.length > 0) {
-      const idx = Math.floor(Math.random() * contents2.length);
-      contents2 = [contents2[idx]];
-    }
-    return { zone, contents: contents2 };
-  },
-  // Public: Get all active zones for a site (with filtered contents)
-  async getAllZones(siteDomain, siteDocumentId) {
-    const filters2 = { isActive: true };
-    if (siteDocumentId) {
-      filters2.site = { documentId: { $eq: siteDocumentId } };
-    } else if (siteDomain) {
-      const siteConfig = await strapi2.db.query("plugin::zhao-common.site-config").findOne({
-        where: { domain: siteDomain }
-      });
-      if (siteConfig) filters2.site = { documentId: { $eq: siteConfig.documentId } };
-    }
-    const zones = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany({
-      filters: filters2,
-      populate: { adContents: true },
-      sort: { sortOrder: "asc" }
-    });
-    if (!zones || zones.length === 0) return [];
-    const now = /* @__PURE__ */ new Date();
-    return zones.map((zone) => {
+      if (!zones || zones.length === 0) return { zone: null, contents: [] };
+      const zone = zones[0];
+      const now = /* @__PURE__ */ new Date();
       let contents2 = (zone.adContents || []).filter((c) => {
         if (!c.isActive) return false;
         if (c.startAt && new Date(c.startAt) > now) return false;
@@ -22948,80 +22994,156 @@ const ad = ({ strapi: strapi2 }) => ({
         const idx = Math.floor(Math.random() * contents2.length);
         contents2 = [contents2[idx]];
       }
-      return { ...zone, adContents: contents2 };
-    });
-  },
-  // Admin CRUD for zones
-  async listZones(query = {}) {
-    const defaults2 = { page: 1, pageSize: 20 };
-    const pagination = { ...defaults2, ...query.pagination || {} };
-    const findManyOpts = {
-      filters: query.filters || {},
-      populate: query.populate || { adContents: true, site: true },
-      sort: query.sort || { sortOrder: "asc" },
-      pagination
-    };
-    const findManyRes = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany(findManyOpts);
-    const records = Array.isArray(findManyRes) ? findManyRes : findManyRes?.records || [];
-    const total = await strapi2.documents("plugin::zhao-studio.ad-zone").count({ filters: findManyOpts.filters });
-    const page = Number(pagination.page);
-    const pageSize = Number(pagination.pageSize);
-    return {
-      records,
-      meta: { pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) } }
-    };
-  },
-  async createZone(data2) {
-    return await strapi2.documents("plugin::zhao-studio.ad-zone").create({ data: data2 });
-  },
-  async findOneZone(documentId) {
-    return await strapi2.documents("plugin::zhao-studio.ad-zone").findOne({
-      documentId,
-      populate: { adContents: true, site: true }
-    });
-  },
-  async updateZone(documentId, data2) {
-    return await strapi2.documents("plugin::zhao-studio.ad-zone").update({ documentId, data: data2 });
-  },
-  async deleteZone(documentId) {
-    return await strapi2.documents("plugin::zhao-studio.ad-zone").delete({ documentId });
-  },
-  // Admin CRUD for contents
-  async listContents(query = {}) {
-    const defaults2 = { page: 1, pageSize: 20 };
-    const pagination = { ...defaults2, ...query.pagination || {} };
-    const findManyOpts = {
-      filters: query.filters || {},
-      populate: query.populate || { adZone: true, site: true },
-      sort: query.sort || { priority: "desc", sortOrder: "asc" },
-      pagination
-    };
-    const findManyRes = await strapi2.documents("plugin::zhao-studio.ad-content").findMany(findManyOpts);
-    const records = Array.isArray(findManyRes) ? findManyRes : findManyRes?.records || [];
-    const total = await strapi2.documents("plugin::zhao-studio.ad-content").count({ filters: findManyOpts.filters });
-    const page = Number(pagination.page);
-    const pageSize = Number(pagination.pageSize);
-    return {
-      records,
-      meta: { pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) } }
-    };
-  },
-  async createContent(data2) {
-    return await strapi2.documents("plugin::zhao-studio.ad-content").create({ data: data2 });
-  },
-  async findOneContent(documentId) {
-    return await strapi2.documents("plugin::zhao-studio.ad-content").findOne({
-      documentId,
-      populate: { adZone: true, site: true }
-    });
-  },
-  async updateContent(documentId, data2) {
-    return await strapi2.documents("plugin::zhao-studio.ad-content").update({ documentId, data: data2 });
-  },
-  async deleteContent(documentId) {
-    return await strapi2.documents("plugin::zhao-studio.ad-content").delete({ documentId });
-  }
-});
+      return { zone, contents: contents2 };
+    },
+    // Public: Get all active zones for a site (with filtered contents)
+    async getAllZones(siteDomain, siteDocumentId) {
+      const filters2 = { isActive: true };
+      if (siteDocumentId) {
+        filters2.site = { documentId: { $eq: siteDocumentId } };
+      } else if (siteDomain) {
+        const siteConfig = await strapi2.db.query("plugin::zhao-common.site-config").findOne({
+          where: { domain: siteDomain }
+        });
+        if (siteConfig) filters2.site = { documentId: { $eq: siteConfig.documentId } };
+      }
+      const zones = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany({
+        filters: filters2,
+        populate: { adContents: true },
+        sort: { sortOrder: "asc" }
+      });
+      if (!zones || zones.length === 0) return [];
+      const now = /* @__PURE__ */ new Date();
+      return zones.map((zone) => {
+        let contents2 = (zone.adContents || []).filter((c) => {
+          if (!c.isActive) return false;
+          if (c.startAt && new Date(c.startAt) > now) return false;
+          if (c.endAt && new Date(c.endAt) < now) return false;
+          return true;
+        });
+        contents2.sort((a, b) => {
+          if (b.priority !== a.priority) return b.priority - a.priority;
+          return a.sortOrder - b.sortOrder;
+        });
+        if (zone.displayMode === "single") {
+          contents2 = contents2.slice(0, 1);
+        } else if (zone.displayMode === "rotation" && contents2.length > 0) {
+          const idx = Math.floor(Math.random() * contents2.length);
+          contents2 = [contents2[idx]];
+        }
+        return { ...zone, adContents: contents2 };
+      });
+    },
+    // Admin CRUD for zones
+    async listZones(query = {}, opts = {}) {
+      const defaults2 = { page: 1, pageSize: 20 };
+      const pagination = { ...defaults2, ...query.pagination || {} };
+      const filters2 = opts.isAdmin ? query.filters || {} : withSiteFilter(query.filters || {}, opts.siteDocumentId);
+      const findManyOpts = {
+        filters: filters2,
+        populate: query.populate || { adContents: true, site: true },
+        sort: query.sort || { sortOrder: "asc" },
+        pagination
+      };
+      const findManyRes = await strapi2.documents("plugin::zhao-studio.ad-zone").findMany(findManyOpts);
+      const records = Array.isArray(findManyRes) ? findManyRes : findManyRes?.records || [];
+      const total = await strapi2.documents("plugin::zhao-studio.ad-zone").count({ filters: findManyOpts.filters });
+      const page = Number(pagination.page);
+      const pageSize = Number(pagination.pageSize);
+      return {
+        records,
+        meta: { pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) } }
+      };
+    },
+    async createZone(data2, opts = {}) {
+      const payload = { ...data2 };
+      if (!opts.isAdmin && opts.siteDocumentId && !payload.site) {
+        payload.site = opts.siteDocumentId;
+      }
+      return await strapi2.documents("plugin::zhao-studio.ad-zone").create({ data: payload });
+    },
+    async findOneZone(documentId, opts = {}) {
+      const zone = await strapi2.documents("plugin::zhao-studio.ad-zone").findOne({
+        documentId,
+        populate: { adContents: true, site: true }
+      });
+      if (!opts.isAdmin && !belongsToSite(zone, opts.siteDocumentId)) return null;
+      return zone;
+    },
+    async updateZone(documentId, data2, opts = {}) {
+      if (!opts.isAdmin) {
+        const existing = await strapi2.documents("plugin::zhao-studio.ad-zone").findOne({ documentId, populate: { site: true } });
+        if (!belongsToSite(existing, opts.siteDocumentId)) return null;
+        const payload = { ...data2 };
+        delete payload.site;
+        return await strapi2.documents("plugin::zhao-studio.ad-zone").update({ documentId, data: payload });
+      }
+      return await strapi2.documents("plugin::zhao-studio.ad-zone").update({ documentId, data: data2 });
+    },
+    async deleteZone(documentId, opts = {}) {
+      if (!opts.isAdmin) {
+        const existing = await strapi2.documents("plugin::zhao-studio.ad-zone").findOne({ documentId, populate: { site: true } });
+        if (!belongsToSite(existing, opts.siteDocumentId)) return false;
+      }
+      await strapi2.documents("plugin::zhao-studio.ad-zone").delete({ documentId });
+      return true;
+    },
+    // Admin CRUD for contents
+    async listContents(query = {}, opts = {}) {
+      const defaults2 = { page: 1, pageSize: 20 };
+      const pagination = { ...defaults2, ...query.pagination || {} };
+      const filters2 = opts.isAdmin ? query.filters || {} : withSiteFilter(query.filters || {}, opts.siteDocumentId);
+      const findManyOpts = {
+        filters: filters2,
+        populate: query.populate || { adZone: true, site: true },
+        sort: query.sort || { priority: "desc", sortOrder: "asc" },
+        pagination
+      };
+      const findManyRes = await strapi2.documents("plugin::zhao-studio.ad-content").findMany(findManyOpts);
+      const records = Array.isArray(findManyRes) ? findManyRes : findManyRes?.records || [];
+      const total = await strapi2.documents("plugin::zhao-studio.ad-content").count({ filters: findManyOpts.filters });
+      const page = Number(pagination.page);
+      const pageSize = Number(pagination.pageSize);
+      return {
+        records,
+        meta: { pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) } }
+      };
+    },
+    async createContent(data2, opts = {}) {
+      const payload = { ...data2 };
+      if (!opts.isAdmin && opts.siteDocumentId && !payload.site) {
+        payload.site = opts.siteDocumentId;
+      }
+      return await strapi2.documents("plugin::zhao-studio.ad-content").create({ data: payload });
+    },
+    async findOneContent(documentId, opts = {}) {
+      const content = await strapi2.documents("plugin::zhao-studio.ad-content").findOne({
+        documentId,
+        populate: { adZone: true, site: true }
+      });
+      if (!opts.isAdmin && !belongsToSite(content, opts.siteDocumentId)) return null;
+      return content;
+    },
+    async updateContent(documentId, data2, opts = {}) {
+      if (!opts.isAdmin) {
+        const existing = await strapi2.documents("plugin::zhao-studio.ad-content").findOne({ documentId, populate: { site: true } });
+        if (!belongsToSite(existing, opts.siteDocumentId)) return null;
+        const payload = { ...data2 };
+        delete payload.site;
+        return await strapi2.documents("plugin::zhao-studio.ad-content").update({ documentId, data: payload });
+      }
+      return await strapi2.documents("plugin::zhao-studio.ad-content").update({ documentId, data: data2 });
+    },
+    async deleteContent(documentId, opts = {}) {
+      if (!opts.isAdmin) {
+        const existing = await strapi2.documents("plugin::zhao-studio.ad-content").findOne({ documentId, populate: { site: true } });
+        if (!belongsToSite(existing, opts.siteDocumentId)) return false;
+      }
+      await strapi2.documents("plugin::zhao-studio.ad-content").delete({ documentId });
+      return true;
+    }
+  };
+};
 const POSTER_ELEMENT_FIELDS = [
   "elementType",
   "elementKey",
@@ -24866,7 +24988,7 @@ const collectionName$c = "zhao_ad_slots";
 const info$c = { "singularName": "ad-slot", "pluralName": "ad-slots", "displayName": "广告位", "description": "广告位配置管理" };
 const options$c = { "draftAndPublish": false };
 const pluginOptions$c = { "content-manager": { "visible": true }, "content-type-builder": { "visible": true } };
-const attributes$c = { "name": { "type": "string", "required": true }, "code": { "type": "string", "required": true, "unique": true }, "position": { "type": "enumeration", "enum": ["article-content", "sidebar", "footer", "header", "list-page", "home-page"], "default": "article-content" }, "type": { "type": "enumeration", "enum": ["product-link", "banner", "popup", "native"], "default": "product-link" }, "targetUrl": { "type": "string" }, "productId": { "type": "string" }, "imageUrl": { "type": "string" }, "isActive": { "type": "boolean", "default": true }, "browserLogs": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-studio.browser-log", "mappedBy": "adSlot" }, "statSummaries": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-studio.stat-summary", "mappedBy": "adSlot" }, "createdAt": { "type": "datetime" }, "updatedAt": { "type": "datetime" } };
+const attributes$c = { "name": { "type": "string", "required": true }, "code": { "type": "string", "required": true, "unique": true }, "site": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-common.site-config" }, "position": { "type": "enumeration", "enum": ["article-content", "sidebar", "footer", "header", "list-page", "home-page"], "default": "article-content" }, "type": { "type": "enumeration", "enum": ["product-link", "banner", "popup", "native"], "default": "product-link" }, "targetUrl": { "type": "string" }, "productId": { "type": "string" }, "imageUrl": { "type": "string" }, "isActive": { "type": "boolean", "default": true }, "browserLogs": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-studio.browser-log", "mappedBy": "adSlot" }, "statSummaries": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-studio.stat-summary", "mappedBy": "adSlot" }, "createdAt": { "type": "datetime" }, "updatedAt": { "type": "datetime" } };
 const schema$c = {
   kind: kind$c,
   collectionName: collectionName$c,

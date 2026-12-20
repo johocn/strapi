@@ -35,7 +35,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         const oauthManager = strapi.plugin('zhao-studio').service('oauth-manager');
         accessToken = await oauthManager.ensureValidToken(account.documentId || account.id);
       } catch (err: any) {
-        throw new Error(`平台 ${platformType} 需要 OAuth 授权，请在账号管理页完成授权后重试（${err.message}）`);
+        throw new Error(`平台 ${platformType} 需要 OAuth 授权，请在账号管理页完成授权后重试（${err.message}）`, { cause: err });
       }
     }
 
@@ -52,7 +52,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       }
     } catch (error: any) {
       const publishError = identifyPublishError(error, platformType);
-      throw new Error(publishError.message);
+      throw new Error(publishError.message, { cause: error });
     }
   },
 

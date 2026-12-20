@@ -3,7 +3,7 @@ import { Card, Input, Button, Space, Avatar, Spin, Typography } from 'antd';
 import { RobotOutlined, UserOutlined, SendOutlined } from '@ant-design/icons';
 import { useAIActions } from '../hooks/useAIActions';
 
-const { Text, Paragraph } = Typography;
+const { Paragraph } = Typography;
 
 interface Message {
   id: string;

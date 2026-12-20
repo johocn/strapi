@@ -54,11 +54,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   async testConnection(ctx: any) {
-    const { provider, apiKey, endpoint } = ctx.request.body;
-
     try {
       const aiService = strapi.plugin('zhao-studio').service('ai-assist');
-      const result = await aiService.callAI({
+      await aiService.callAI({
         prompt: '测试连接',
         type: 'test',
       });

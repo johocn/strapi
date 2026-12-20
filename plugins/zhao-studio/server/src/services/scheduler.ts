@@ -11,7 +11,6 @@ import {
 } from '../utils/publish-helpers';
 
 let worker: Worker | null = null;
-let scanJobRegistered = false;
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async registerSchedulers() {
@@ -47,8 +46,6 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       registerWorker(worker);
       strapi.log.info('[zhao-studio] BullMQ scheduler worker registered (cron=* * * * *)');
     }
-
-    scanJobRegistered = true;
   },
 
   async closeWorker() {
@@ -56,7 +53,6 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       try { await worker.close(); } catch { /* ignore */ }
       worker = null;
     }
-    scanJobRegistered = false;
   },
 
   async scanAndTriggerSchedules() {

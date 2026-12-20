@@ -10,7 +10,7 @@ const { RangePicker } = DatePicker;
 
 const StatsBasicPage = () => {
   const { stats, chartData, loading } = useStats({ type: 'basic' });
-  const [dateRange, setDateRange] = React.useState<any>();
+  const [, setDateRange] = React.useState<any>();
 
   return (
     <PermissionGate action="zhao-studio.stat-summary.view">

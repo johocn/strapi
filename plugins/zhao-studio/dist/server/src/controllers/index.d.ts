@@ -98,6 +98,10 @@ declare const _default: {
         trackAdClick(ctx: any): Promise<void>;
         trackReadBehavior(ctx: any): Promise<void>;
         trackUserRegister(ctx: any): Promise<void>;
+        _tenantOpts(ctx: any): {
+            siteDocumentId: any;
+            isAdmin: boolean;
+        };
         listAdSlots(ctx: any): Promise<void>;
         createAdSlot(ctx: any): Promise<void>;
         updateAdSlot(ctx: any): Promise<void>;

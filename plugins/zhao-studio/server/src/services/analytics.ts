@@ -3,7 +3,6 @@
 import type { Core } from '@strapi/strapi';
 import { parseUserAgent } from '../utils/userAgentParser';
 import { parseIpLocation, extractReferrerDomain } from '../utils/ipLocationParser';
-import { identifyAnalyticsError } from '../utils/analyticsErrors';
 
 // v5 documents.create 的关联字段只接受数值 id，需先把 documentId 解析为 id
 const resolveVariantId = async (strapi: Core.Strapi, documentId?: string): Promise<number | null> => {
@@ -252,34 +251,63 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     return registerLog;
   },
 
-  async listAdSlots() {
+  // 广告位租户隔离辅助
+  _adSlotInScope(record: any, siteDocumentId?: string): boolean {
+    if (!siteDocumentId) return true;
+    if (!record) return false;
+    const s = record.site;
+    const docId = typeof s === 'object' ? s?.documentId : undefined;
+    return docId === siteDocumentId;
+  },
+
+  async listAdSlots(opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const filters: any = {};
+    if (!opts.isAdmin && opts.siteDocumentId) {
+      filters.site = { documentId: { $eq: opts.siteDocumentId } };
+    }
     const adSlots = await strapi
       .documents('plugin::zhao-studio.ad-slot')
-      .findMany();
+      .findMany({ filters, populate: { site: true } });
 
     return adSlots;
   },
 
-  async createAdSlot(data: any) {
+  async createAdSlot(data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const payload: any = { ...data };
+    if (!opts.isAdmin && opts.siteDocumentId && !payload.site) payload.site = opts.siteDocumentId;
     const adSlot = await strapi
       .documents('plugin::zhao-studio.ad-slot')
-      .create({ data });
+      .create({ data: payload });
 
     return adSlot;
   },
 
-  async updateAdSlot(id: string, data: any) {
-    const adSlot = await (strapi
+  async findAdSlot(id: string) {
+    return await strapi.documents('plugin::zhao-studio.ad-slot').findOne({ documentId: id, populate: { site: true } });
+  },
+
+  async updateAdSlot(id: string, data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await this.findAdSlot(id);
+      if (!this._adSlotInScope(existing, opts.siteDocumentId)) return null;
+      const payload: any = { ...data };
+      delete payload.site;
+      return await (strapi.documents('plugin::zhao-studio.ad-slot') as any).update({ documentId: id, data: payload });
+    }
+    return await (strapi
       .documents('plugin::zhao-studio.ad-slot') as any)
       .update({ documentId: id, data });
-
-    return adSlot;
   },
 
-  async deleteAdSlot(id: string) {
+  async deleteAdSlot(id: string, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await this.findAdSlot(id);
+      if (!this._adSlotInScope(existing, opts.siteDocumentId)) return false;
+    }
     await strapi
       .documents('plugin::zhao-studio.ad-slot')
       .delete({ documentId: id });
+    return true;
   },
 
   async getOverview(params: { startDate: Date; endDate: Date }) {

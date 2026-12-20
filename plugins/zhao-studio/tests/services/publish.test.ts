@@ -101,7 +101,7 @@ describe('Publish Service - sync fallback（队列不可用时降级）', () => 
   });
 
   test('sync fallback 失败（channelAdapter.publish 抛错）→ record.update status=failed', async () => {
-    const { recordDoc, service } = setup({});
+    setup({});
     // 让 publish 抛错
     require('../../server/src/services/publish'); // 确保 module 加载
     // 直接 mock channelAdapter.publish 在调用时抛

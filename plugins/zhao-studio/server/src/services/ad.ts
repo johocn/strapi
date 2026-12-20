@@ -1,23 +1,37 @@
 import type { Core } from '@strapi/strapi';
 
-export default ({ strapi }: { strapi: Core.Strapi }) => ({
+export default ({ strapi }: { strapi: Core.Strapi }) => {
+  // 租户隔离辅助：admin 跨租户，其余按 siteDocumentId 过滤
+  // 构造 documents.findMany filters 的 site 子过滤
+  const withSiteFilter = (filters: any, siteDocumentId?: string): any => {
+    if (!siteDocumentId) return filters;
+    return { ...(filters || {}), site: { documentId: { $eq: siteDocumentId } } };
+  };
+  // 校验记录归属：非 admin 且记录 site 不匹配 -> null（由 controller 转 404）
+  const belongsToSite = (record: any, siteDocumentId?: string): boolean => {
+    if (!siteDocumentId) return true;
+    if (!record) return false;
+    const recSite = record.site;
+    const docId = typeof recSite === 'object' ? recSite?.documentId : undefined;
+    return docId === siteDocumentId;
+  };
+  return {
   // Public: Get active ad zone by position with its active contents
   async getZoneByPosition(position: string, siteDomain?: string, siteDocumentId?: string) {
-    // Find zone by position and site
-    const filters: any = { position, isActive: true };
-
-    // 优先使用 site-resolver 中间件识别的 siteDocumentId（基于 host 域名）
-    // 兼容：显式传 siteDomain 时仍按 domain 查 site-config
-    // 注意：strapi.documents 对关系字段按被关联记录筛选时必须使用 documentId 子过滤
-    // （直接传整型 FK id 或 documentId 字符串都会导致 SQL 类型错误）
-    if (siteDocumentId) {
-      filters.site = { documentId: { $eq: siteDocumentId } };
-    } else if (siteDomain) {
+    // 租户隔离：必须确定站点才能返回数据，无站点上下文时不兜底任意租户
+    let resolvedSiteId = siteDocumentId;
+    if (!resolvedSiteId && siteDomain) {
       const siteConfig = await strapi.db.query('plugin::zhao-common.site-config').findOne({
         where: { domain: siteDomain }
       });
-      if (siteConfig) filters.site = { documentId: { $eq: siteConfig.documentId } };
+      if (siteConfig) resolvedSiteId = siteConfig.documentId;
     }
+    if (!resolvedSiteId) return { zone: null, contents: [] };
+
+    // Find zone by position and site
+    const filters: any = { position, isActive: true };
+    // strapi.documents 对关系字段按被关联记录筛选时必须使用 documentId 子过滤
+    filters.site = { documentId: { $eq: resolvedSiteId } };
 
     const zones = await strapi.documents('plugin::zhao-studio.ad-zone').findMany({
       filters,
@@ -29,9 +43,19 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     const zone = zones[0];
 
+    // 内容层租户校验：只保留归属当前站点的广告内容
+    const siteContentIds = new Set(
+      (await strapi.documents('plugin::zhao-studio.ad-content').findMany({
+        filters: { site: { documentId: { $eq: resolvedSiteId } } },
+        fields: ['documentId'],
+        limit: 500,
+      })).map((c: any) => c.documentId)
+    );
+
     // Filter active contents within date range
     const now = new Date();
     let contents = (zone.adContents || []).filter((c: any) => {
+      if (!siteContentIds.has(c.documentId)) return false;
       if (!c.isActive) return false;
       if (c.startAt && new Date(c.startAt) > now) return false;
       if (c.endAt && new Date(c.endAt) < now) return false;
@@ -58,16 +82,18 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
   // Public: Get all active zones for a site (with filtered contents)
   async getAllZones(siteDomain?: string, siteDocumentId?: string) {
-    const filters: any = { isActive: true };
-
-    if (siteDocumentId) {
-      filters.site = { documentId: { $eq: siteDocumentId } };
-    } else if (siteDomain) {
+    // 租户隔离：无站点上下文时返回空，不兜底任意租户
+    let resolvedSiteId = siteDocumentId;
+    if (!resolvedSiteId && siteDomain) {
       const siteConfig = await strapi.db.query('plugin::zhao-common.site-config').findOne({
         where: { domain: siteDomain }
       });
-      if (siteConfig) filters.site = { documentId: { $eq: siteConfig.documentId } };
+      if (siteConfig) resolvedSiteId = siteConfig.documentId;
     }
+    if (!resolvedSiteId) return [];
+
+    const filters: any = { isActive: true };
+    filters.site = { documentId: { $eq: resolvedSiteId } };
 
     const zones = await strapi.documents('plugin::zhao-studio.ad-zone').findMany({
       filters,
@@ -76,11 +102,21 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     });
 
     if (!zones || zones.length === 0) return [];
-    
+
+    // 内容层租户校验
+    const siteContentIds = new Set(
+      (await strapi.documents('plugin::zhao-studio.ad-content').findMany({
+        filters: { site: { documentId: { $eq: resolvedSiteId } } },
+        fields: ['documentId'],
+        limit: 500,
+      })).map((c: any) => c.documentId)
+    );
+
     // Filter active contents within date range for each zone
     const now = new Date();
     return zones.map((zone: any) => {
       let contents = (zone.adContents || []).filter((c: any) => {
+        if (!siteContentIds.has(c.documentId)) return false;
         if (!c.isActive) return false;
         if (c.startAt && new Date(c.startAt) > now) return false;
         if (c.endAt && new Date(c.endAt) < now) return false;
@@ -105,12 +141,13 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   // Admin CRUD for zones
-  async listZones(query: any = {}) {
+  async listZones(query: any = {}, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
     const defaults = { page: 1, pageSize: 20 };
     const pagination = { ...defaults, ...(query.pagination || {}) };
+    const filters = opts.isAdmin ? (query.filters || {}) : withSiteFilter(query.filters || {}, opts.siteDocumentId);
 
     const findManyOpts: any = {
-      filters: query.filters || {},
+      filters,
       populate: query.populate || { adContents: true, site: true },
       sort: query.sort || { sortOrder: 'asc' },
       pagination,
@@ -130,32 +167,51 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     };
   },
 
-  async createZone(data: any) {
-    return await strapi.documents('plugin::zhao-studio.ad-zone').create({ data });
+  async createZone(data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const payload: any = { ...data };
+    if (!opts.isAdmin && opts.siteDocumentId && !payload.site) {
+      payload.site = opts.siteDocumentId;
+    }
+    return await strapi.documents('plugin::zhao-studio.ad-zone').create({ data: payload });
   },
 
-  async findOneZone(documentId: string) {
-    return await strapi.documents('plugin::zhao-studio.ad-zone').findOne({
+  async findOneZone(documentId: string, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const zone: any = await strapi.documents('plugin::zhao-studio.ad-zone').findOne({
       documentId,
       populate: { adContents: true, site: true },
     });
+    if (!opts.isAdmin && !belongsToSite(zone, opts.siteDocumentId)) return null;
+    return zone;
   },
 
-  async updateZone(documentId: string, data: any) {
+  async updateZone(documentId: string, data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await strapi.documents('plugin::zhao-studio.ad-zone').findOne({ documentId, populate: { site: true } });
+      if (!belongsToSite(existing, opts.siteDocumentId)) return null;
+      const payload: any = { ...data };
+      delete payload.site; // 非 admin 不可改租户归属
+      return await strapi.documents('plugin::zhao-studio.ad-zone').update({ documentId, data: payload });
+    }
     return await strapi.documents('plugin::zhao-studio.ad-zone').update({ documentId, data });
   },
 
-  async deleteZone(documentId: string) {
-    return await strapi.documents('plugin::zhao-studio.ad-zone').delete({ documentId });
+  async deleteZone(documentId: string, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await strapi.documents('plugin::zhao-studio.ad-zone').findOne({ documentId, populate: { site: true } });
+      if (!belongsToSite(existing, opts.siteDocumentId)) return false;
+    }
+    await strapi.documents('plugin::zhao-studio.ad-zone').delete({ documentId });
+    return true;
   },
 
   // Admin CRUD for contents
-  async listContents(query: any = {}) {
+  async listContents(query: any = {}, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
     const defaults = { page: 1, pageSize: 20 };
     const pagination = { ...defaults, ...(query.pagination || {}) };
+    const filters = opts.isAdmin ? (query.filters || {}) : withSiteFilter(query.filters || {}, opts.siteDocumentId);
 
     const findManyOpts: any = {
-      filters: query.filters || {},
+      filters,
       populate: query.populate || { adZone: true, site: true },
       sort: query.sort || { priority: 'desc', sortOrder: 'asc' },
       pagination,
@@ -175,22 +231,41 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     };
   },
 
-  async createContent(data: any) {
-    return await strapi.documents('plugin::zhao-studio.ad-content').create({ data });
+  async createContent(data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const payload: any = { ...data };
+    if (!opts.isAdmin && opts.siteDocumentId && !payload.site) {
+      payload.site = opts.siteDocumentId;
+    }
+    return await strapi.documents('plugin::zhao-studio.ad-content').create({ data: payload });
   },
 
-  async findOneContent(documentId: string) {
-    return await strapi.documents('plugin::zhao-studio.ad-content').findOne({
+  async findOneContent(documentId: string, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    const content: any = await strapi.documents('plugin::zhao-studio.ad-content').findOne({
       documentId,
       populate: { adZone: true, site: true },
     });
+    if (!opts.isAdmin && !belongsToSite(content, opts.siteDocumentId)) return null;
+    return content;
   },
 
-  async updateContent(documentId: string, data: any) {
+  async updateContent(documentId: string, data: any, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await strapi.documents('plugin::zhao-studio.ad-content').findOne({ documentId, populate: { site: true } });
+      if (!belongsToSite(existing, opts.siteDocumentId)) return null;
+      const payload: any = { ...data };
+      delete payload.site;
+      return await strapi.documents('plugin::zhao-studio.ad-content').update({ documentId, data: payload });
+    }
     return await strapi.documents('plugin::zhao-studio.ad-content').update({ documentId, data });
   },
 
-  async deleteContent(documentId: string) {
-    return await strapi.documents('plugin::zhao-studio.ad-content').delete({ documentId });
+  async deleteContent(documentId: string, opts: { siteDocumentId?: string; isAdmin?: boolean } = {}) {
+    if (!opts.isAdmin) {
+      const existing: any = await strapi.documents('plugin::zhao-studio.ad-content').findOne({ documentId, populate: { site: true } });
+      if (!belongsToSite(existing, opts.siteDocumentId)) return false;
+    }
+    await strapi.documents('plugin::zhao-studio.ad-content').delete({ documentId });
+    return true;
   },
-});
+  };
+};

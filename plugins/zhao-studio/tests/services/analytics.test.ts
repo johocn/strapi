@@ -1,6 +1,5 @@
 // tests/services/analytics.test.ts
 
-import analytics from '../../server/src/services/analytics';
 import { parseUserAgent } from '../../server/src/utils/userAgentParser';
 import { parseIpLocation, extractReferrerDomain } from '../../server/src/utils/ipLocationParser';
 import { identifyAnalyticsError, AnalyticsErrors } from '../../server/src/utils/analyticsErrors';

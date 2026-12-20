@@ -1,6 +1,14 @@
 import type { Core } from '@strapi/strapi';
 
-export default ({ strapi }: { strapi: Core.Strapi }) => ({
+export default ({ strapi }: { strapi: Core.Strapi }) => {
+  const tenantOpts = (ctx: any) => ({
+    siteDocumentId: ctx.state?.siteDocumentId,
+    isAdmin: (() => {
+      const roles = ctx.state?.user?.zhaoRoles;
+      return Array.isArray(roles) ? roles.includes('admin') : ctx.state?.user?.role?.type === 'admin';
+    })(),
+  });
+  return {
   // Public: Get ad zone by position
   async getZoneByPosition(ctx: any) {
     try {
@@ -43,7 +51,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async listZones(ctx: any) {
     try {
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const result = await adService.listZones(ctx.query);
+      const result = await adService.listZones(ctx.query, tenantOpts(ctx));
       ctx.body = { data: result.records, meta: result.meta };
     } catch (err: any) {
       ctx.status = 500;
@@ -55,7 +63,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { data } = ctx.request.body;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const zone = await adService.createZone(data);
+      const zone = await adService.createZone(data, tenantOpts(ctx));
       ctx.body = { data: zone };
     } catch (err: any) {
       ctx.status = 400;
@@ -67,7 +75,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { id } = ctx.params;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const zone = await adService.findOneZone(id);
+      const zone = await adService.findOneZone(id, tenantOpts(ctx));
       if (!zone) {
         ctx.status = 404;
         ctx.body = { error: { code: 'AD_001', message: 'Zone not found' } };
@@ -85,7 +93,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       const { id } = ctx.params;
       const { data } = ctx.request.body;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const zone = await adService.updateZone(id, data);
+      const zone = await adService.updateZone(id, data, tenantOpts(ctx));
       ctx.body = { data: zone };
     } catch (err: any) {
       ctx.status = 400;
@@ -97,7 +105,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { id } = ctx.params;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      await adService.deleteZone(id);
+      const ok = await adService.deleteZone(id, tenantOpts(ctx));
+      if (!ok) { ctx.status = 404; ctx.body = { error: { code: 'AD_001', message: 'Zone not found' } }; return; }
       ctx.body = { data: { success: true } };
     } catch (err: any) {
       ctx.status = 500;
@@ -109,7 +118,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async listContents(ctx: any) {
     try {
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const result = await adService.listContents(ctx.query);
+      const result = await adService.listContents(ctx.query, tenantOpts(ctx));
       ctx.body = { data: result.records, meta: result.meta };
     } catch (err: any) {
       ctx.status = 500;
@@ -121,7 +130,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { data } = ctx.request.body;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const content = await adService.createContent(data);
+      const content = await adService.createContent(data, tenantOpts(ctx));
       ctx.body = { data: content };
     } catch (err: any) {
       ctx.status = 400;
@@ -133,7 +142,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { id } = ctx.params;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const content = await adService.findOneContent(id);
+      const content = await adService.findOneContent(id, tenantOpts(ctx));
       if (!content) {
         ctx.status = 404;
         ctx.body = { error: { code: 'AD_002', message: 'Content not found' } };
@@ -151,7 +160,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       const { id } = ctx.params;
       const { data } = ctx.request.body;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      const content = await adService.updateContent(id, data);
+      const content = await adService.updateContent(id, data, tenantOpts(ctx));
       ctx.body = { data: content };
     } catch (err: any) {
       ctx.status = 400;
@@ -163,11 +172,13 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     try {
       const { id } = ctx.params;
       const adService = strapi.plugin('zhao-studio').service('ad');
-      await adService.deleteContent(id);
+      const ok = await adService.deleteContent(id, tenantOpts(ctx));
+      if (!ok) { ctx.status = 404; ctx.body = { error: { code: 'AD_002', message: 'Content not found' } }; return; }
       ctx.body = { data: { success: true } };
     } catch (err: any) {
       ctx.status = 500;
       ctx.body = { error: { code: 'AD_500', message: err.message } };
     }
   },
-});
+  };
+};

@@ -177,7 +177,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       ];
 
       let result: any = {};
-      let errorMsg: string | null = null;
+      let errorMsg: string | null;
       let lastErr: any = null;
 
       for (const stage of stages) {

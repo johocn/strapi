@@ -1,7 +1,5 @@
 // tests/services/aggregation.test.ts
 
-import aggregation from '../../server/src/services/aggregation';
-
 describe('Aggregation Service', () => {
   test('aggregateArticleDaily should aggregate page views by article', async () => {
     // Mock test - 实际测试需要完整的 Strapi 环境

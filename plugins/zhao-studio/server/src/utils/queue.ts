@@ -1,4 +1,4 @@
-import { Queue, Worker } from 'bullmq';
+import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { getRedisConnection } from './redis';
 import type { ContentType } from './publish-helpers';

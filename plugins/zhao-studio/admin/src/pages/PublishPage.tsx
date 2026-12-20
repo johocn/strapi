@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Typography, Space, Table, Button } from 'antd';
+import { Card, Typography, Space, Table } from 'antd';
 import PublishPanel from '../components/PublishPanel';
 import { PermissionGate } from '../components/PermissionGate';
 

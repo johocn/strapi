@@ -33,7 +33,7 @@ export default ({ strapi }: { strapi: any }) => ({
       return filteredTitles;
     } catch (error: any) {
       const errorType = identifyErrorType(error);
-      throw new Error(errorType.message);
+      throw new Error(errorType.message, { cause: error });
     }
   },
 
@@ -67,7 +67,7 @@ export default ({ strapi }: { strapi: any }) => ({
       return content;
     } catch (error: any) {
       const errorType = identifyErrorType(error);
-      throw new Error(errorType.message);
+      throw new Error(errorType.message, { cause: error });
     }
   },
 });

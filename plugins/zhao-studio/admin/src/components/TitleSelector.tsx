@@ -1,7 +1,5 @@
 import React from 'react';
-import { Card, Checkbox, Button, Space, Typography, List } from 'antd';
-
-const { Title } = Typography;
+import { Card, Checkbox, Button, Space, List } from 'antd';
 
 interface TitleSelectorProps {
   titles: string[];

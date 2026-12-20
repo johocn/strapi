@@ -1,7 +1,5 @@
 // tests/controllers/ai.test.ts
 
-import ai from '../../server/src/controllers/ai';
-
 describe('AI Controller', () => {
   test('getConfig should return config', async () => {
     // Mock test - 实际测试需要完整的 Strapi 环境

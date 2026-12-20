@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Typography, Button, Badge, Space, Modal, List, Tag } from 'antd';
+import { Card, Typography, Button, Space, Modal, List, Tag } from 'antd';
 import { useCollectSources } from '../hooks/useCollectSources';
 import { useCollectTasks } from '../hooks/useCollectTasks';
 import SourceConfig from '../components/SourceConfig';
@@ -19,10 +19,7 @@ const CollectPage = () => {
   } = useCollectSources();
 
   const {
-    tasks,
-    loading: tasksLoading,
     createTask,
-    getTask,
     fetchSelectedContent,
     confirmImport,
   } = useCollectTasks();

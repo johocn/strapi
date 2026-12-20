@@ -52,9 +52,15 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.body = { data: log };
   },
 
+  _tenantOpts(ctx: any) {
+    const roles = ctx.state?.user?.zhaoRoles;
+    const isAdmin = Array.isArray(roles) ? roles.includes('admin') : ctx.state?.user?.role?.type === 'admin';
+    return { siteDocumentId: ctx.state?.siteDocumentId, isAdmin };
+  },
+
   async listAdSlots(ctx: any) {
     const analyticsService = strapi.plugin('zhao-studio').service('analytics');
-    const adSlots = await analyticsService.listAdSlots();
+    const adSlots = await analyticsService.listAdSlots(this._tenantOpts(ctx));
 
     ctx.body = { data: adSlots };
   },
@@ -63,7 +69,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const { data } = ctx.request.body;
 
     const analyticsService = strapi.plugin('zhao-studio').service('analytics');
-    const adSlot = await analyticsService.createAdSlot(data);
+    const adSlot = await analyticsService.createAdSlot(data, this._tenantOpts(ctx));
 
     ctx.body = { data: adSlot };
   },
@@ -73,7 +79,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const { data } = ctx.request.body;
 
     const analyticsService = strapi.plugin('zhao-studio').service('analytics');
-    const adSlot = await analyticsService.updateAdSlot(id, data);
+    const adSlot = await analyticsService.updateAdSlot(id, data, this._tenantOpts(ctx));
+    if (!adSlot) { ctx.status = 404; ctx.body = { error: { code: 'AD_001', message: 'Ad slot not found' } }; return; }
 
     ctx.body = { data: adSlot };
   },
@@ -82,7 +89,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const { id } = ctx.params;
 
     const analyticsService = strapi.plugin('zhao-studio').service('analytics');
-    await analyticsService.deleteAdSlot(id);
+    const ok = await analyticsService.deleteAdSlot(id, this._tenantOpts(ctx));
+    if (!ok) { ctx.status = 404; ctx.body = { error: { code: 'AD_001', message: 'Ad slot not found' } }; return; }
 
     ctx.body = { data: { success: true } };
   },
@@ -162,9 +170,16 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   async findOneAdSlot(ctx: any) {
-    const slot = await strapi
-      .documents('plugin::zhao-studio.ad-slot')
-      .findOne({ documentId: ctx.params.id });
+    const analyticsService = strapi.plugin('zhao-studio').service('analytics');
+    const slot = await analyticsService.findAdSlot(ctx.params.id);
+    const opts = this._tenantOpts(ctx);
+    const s = slot?.site;
+    const docId = typeof s === 'object' ? s?.documentId : undefined;
+    if (!opts.isAdmin && docId !== opts.siteDocumentId) {
+      ctx.status = 404;
+      ctx.body = { error: { code: 'AD_001', message: 'Ad slot not found' } };
+      return;
+    }
     ctx.body = { data: slot };
   },
 });

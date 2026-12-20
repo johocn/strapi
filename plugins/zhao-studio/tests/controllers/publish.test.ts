@@ -1,7 +1,5 @@
 // tests/controllers/publish.test.ts
 
-import publish from '../../server/src/controllers/publish';
-
 describe('Publish Controller', () => {
   test('listPlatforms should return platforms', async () => {
     // Mock test - 实际测试需要完整的 Strapi 环境

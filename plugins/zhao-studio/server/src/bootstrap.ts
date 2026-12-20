@@ -1,4 +1,4 @@
-import { initStudioQueues, getRedis } from './utils/queue';
+import { initStudioQueues } from './utils/queue';
 
 export default async ({ strapi }: { strapi: any }) => {
   // === P2: Bull 队列初始化 ===

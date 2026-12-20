@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, Button, Space, Typography, Tag, List } from 'antd';
 
-const { Title, Paragraph, Text } = Typography;
+const { Paragraph, Text } = Typography;
 
 interface ContentItem {
   title: string;

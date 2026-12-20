@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, Tag, Space, Typography } from 'antd';
+import { Table, Tag, Typography } from 'antd';
 import { usePublishRecords } from '../hooks/usePublishRecords';
 
 const { Text } = Typography;

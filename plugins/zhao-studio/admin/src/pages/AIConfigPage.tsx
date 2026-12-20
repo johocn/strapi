@@ -7,7 +7,7 @@ import { PermissionGate } from '../components/PermissionGate';
 const { Title, Text } = Typography;
 
 const AIConfigPage = () => {
-  const { config, loading, updateConfig, testConfig } = useAIConfig();
+  const { config, loading, updateConfig } = useAIConfig();
 
   if (loading && !config) {
     return <div style={{ textAlign: 'center', padding: 100 }}><Spin /></div>;

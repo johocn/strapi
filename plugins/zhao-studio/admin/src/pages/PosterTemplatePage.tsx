@@ -17,7 +17,6 @@ import {
   message,
   Row,
   Col,
-  Divider,
   Empty,
 } from 'antd';
 import {
@@ -28,7 +27,6 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { usePosterTemplates } from '../hooks/usePosterTemplates';
-import { posterApi } from '../utils/posterApi';
 import { PermissionGate } from '../components/PermissionGate';
 
 const { Title, Text } = Typography;

@@ -21,6 +21,11 @@
   "attributes": {
     "name": { "type": "string", "required": true },
     "code": { "type": "string", "required": true, "unique": true },
+    "site": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::zhao-common.site-config"
+    },
     "position": {
       "type": "enumeration",
       "enum": ["article-content", "sidebar", "footer", "header", "list-page", "home-page"],

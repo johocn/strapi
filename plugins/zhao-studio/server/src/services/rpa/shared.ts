@@ -13,7 +13,7 @@ export async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err: any) {
-    throw new Error(`[RPA step:${name}] ${err?.message || err}`);
+    throw new Error(`[RPA step:${name}] ${err?.message || err}`, { cause: err });
   }
 }
 

@@ -800,6 +800,11 @@ declare const _default: {
                     required: boolean;
                     unique: boolean;
                 };
+                site: {
+                    type: string;
+                    relation: string;
+                    target: string;
+                };
                 position: {
                     type: string;
                     enum: string[];
