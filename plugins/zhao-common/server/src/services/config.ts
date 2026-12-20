@@ -435,6 +435,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         exam: siteFeatureFlags.exam ?? true,
         activity: siteFeatureFlags.activity ?? true,
         roleGate: siteFeatureFlags.roleGate ?? false,
+        // C 端按租户隔离的可用功能（默认 true，保证老租户不受影响）
+        contractEnabled: siteFeatureFlags.contractEnabled ?? true,
+        exchangeEnabled: siteFeatureFlags.exchangeEnabled ?? true,
+        myCourseEnabled: siteFeatureFlags.myCourseEnabled ?? true,
+        courseAdvancedEnabled: siteFeatureFlags.courseAdvancedEnabled ?? true,
         // 细粒度开关（从 extraConfig 合并后的 ec 读取）
         pointsEnabled: siteFeatureFlags.points ?? true,
         coursePreviewEnabled: ec.coursePreviewEnabled ?? true,

@@ -1630,6 +1630,10 @@ const config$1 = ({ strapi: strapi2 }) => ({
         exam: siteFeatureFlags.exam ?? true,
         activity: siteFeatureFlags.activity ?? true,
         roleGate: siteFeatureFlags.roleGate ?? false,
+        contractEnabled: siteFeatureFlags.contractEnabled ?? true,
+        exchangeEnabled: siteFeatureFlags.exchangeEnabled ?? true,
+        myCourseEnabled: siteFeatureFlags.myCourseEnabled ?? true,
+        courseAdvancedEnabled: siteFeatureFlags.courseAdvancedEnabled ?? true,
         // 细粒度开关（从 extraConfig 合并后的 ec 读取）
         pointsEnabled: siteFeatureFlags.points ?? true,
         coursePreviewEnabled: ec.coursePreviewEnabled ?? true,

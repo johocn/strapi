@@ -11,10 +11,8 @@ async function validateRoutes() {
 
   // 编译并加载路由文件
   const indexPath = path.join(routesDir, "index.ts");
-  const contentApiPath = path.join(routesDir, "content-api.ts");
-  const adminPath = path.join(routesDir, "admin.ts");
 
-  let errors = [];
+  const errors = [];
   let passed = 0;
 
   try {

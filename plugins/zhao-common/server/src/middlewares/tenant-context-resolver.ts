@@ -23,17 +23,28 @@ const tenantContextResolver: Core.MiddlewareFactory = (
     const rawSiteId = siteIdFromHeader || siteIdFromQuery;
 
     if (rawSiteId) {
+      const value = String(rawSiteId);
       try {
-        // 查询 site-config，获取数字 id 和 documentId
-        const site = await strapi.db.query(SITE_CONFIG_UID).findOne({
-          where: { documentId: String(rawSiteId) },
+        // 兼容 documentId 与数字 id（后台历史 store 可能存数字 id）
+        let site = await strapi.db.query(SITE_CONFIG_UID).findOne({
+          where: { documentId: value },
         });
+        if (!site && /^\d+$/.test(value)) {
+          site = await strapi.db.query(SITE_CONFIG_UID).findOne({
+            where: { id: Number(value) },
+          });
+        }
         if (site) {
           ctx.state.siteId = site.id;
           ctx.state.siteDocumentId = site.documentId;
+        } else {
+          // 显式带了非法 siteId：标记拒绝，site-resolver 不再按域名猜，避免串到别的租户
+          ctx.state.siteIdRejected = true;
+          strapi.log.warn(`[tenant-context-resolver] 无效 siteId: ${value}`);
         }
-      } catch {
-        // 查询失败，保持 undefined，由 site-resolver 处理
+      } catch (error) {
+        ctx.state.siteIdRejected = true;
+        strapi.log.error("[tenant-context-resolver] 站点查询失败:", error);
       }
     }
 

@@ -160,4 +160,37 @@ describe("site-resolver middleware", () => {
     expect(findMany).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  it("6. 上游标记 siteIdRejected → 不解析域名也不兜底，避免串租户", async () => {
+    const middleware = siteResolver({}, { strapi: strapi as any }) as (ctx: any, next: any) => Promise<void>;
+    const ctx = createMockCtx({ domain: "localhost" });
+    ctx.state.siteIdRejected = true;
+    const next = jest.fn().mockResolvedValue(undefined);
+
+    await middleware(ctx, next);
+
+    expect(ctx.state.siteId).toBeUndefined();
+    expect(findMany).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("7. 严格模式下 domain 未匹配 → 不兜底默认站点", async () => {
+    const prev = process.env.STRICT_SITE_RESOLUTION;
+    process.env.STRICT_SITE_RESOLUTION = "true";
+    try {
+      findMany.mockResolvedValueOnce([]);
+      const middleware = siteResolver({}, { strapi: strapi as any }) as (ctx: any, next: any) => Promise<void>;
+      const ctx = createMockCtx({ domain: "unknown.example.com" });
+      const next = jest.fn().mockResolvedValue(undefined);
+
+      await middleware(ctx, next);
+
+      expect(ctx.state.siteId).toBeUndefined();
+      expect(findMany).toHaveBeenCalledTimes(1);
+      expect(next).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prev === undefined) delete process.env.STRICT_SITE_RESOLUTION;
+      else process.env.STRICT_SITE_RESOLUTION = prev;
+    }
+  });
 });

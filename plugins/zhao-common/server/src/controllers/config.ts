@@ -623,7 +623,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         extraConfig: mergedExtra,
         documentId,
       };
-      const saved = await service.updateSiteConfig(saveData, documentId);
+      await service.updateSiteConfig(saveData, documentId);
 
       // manyToMany: 直接写中间表（Strapi v5 set 语法对 inverse side 不生效）
       // 仅当前端显式传 channels 字段时才同步（空数组会清空关联）

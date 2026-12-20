@@ -86,7 +86,13 @@
         "oss": false,
         "website": true,
         "logistics": true,
-        "studio": true
+        "studio": true,
+        "contractEnabled": true,
+        "exchangeEnabled": true,
+        "myCourseEnabled": true,
+        "courseAdvancedEnabled": true,
+        "contractAccessMode": "all",
+        "contractAllowedUserIds": []
       }
     },
     "moduleVisibility": {

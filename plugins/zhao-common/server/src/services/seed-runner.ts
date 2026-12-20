@@ -46,7 +46,7 @@ function getPluginRoot(plugin: string): string {
     return path.dirname(path.dirname(pluginMain));
   } catch {
     try {
-      // @ts-ignore
+      // @ts-expect-error -- 兜底获取当前文件路径，module 可能不存在
       const currentFile = typeof __filename !== 'undefined' ? __filename : module.filename;
       const seedRunnerDir = path.dirname(String(currentFile));
       const serverDir = path.dirname(seedRunnerDir);
@@ -112,7 +112,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   async runSeed(plugin: string, version: string, name: string, filePath: string, direction: "up" | "down" = "up") {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+     
     const seed = require(filePath);
     const fn = seed[direction];
     if (!fn) {

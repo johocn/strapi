@@ -160,7 +160,7 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
   const existingConfig = await strapi.documents(SITE_CONFIG_UID).findMany();
   if (!existingConfig || (Array.isArray(existingConfig) && existingConfig.length === 0)) {
     // 先确保默认模板存在
-    let defaultTemplate: any = null;
+    let defaultTemplate: any;
     const existingTemplates = await strapi.documents(TEMPLATE_UID).findMany({
       filters: { isDefault: true },
     });

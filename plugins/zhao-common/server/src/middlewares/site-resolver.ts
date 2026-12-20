@@ -7,7 +7,7 @@ const SITE_CONFIG_UID = "plugin::zhao-common.site-config";
  * 支持纯 host、带端口 host、完整 URL 三种格式
  */
 function extractHost(input: string): string {
-  let v = (input || "").trim();
+  const v = (input || "").trim();
   if (!v) return "";
   // 完整 URL：提取 host 部分
   if (/^https?:\/\//i.test(v)) {
@@ -33,6 +33,10 @@ const siteResolver: Core.MiddlewareFactory = (config, { strapi }) => {
   return async (ctx: any, next: any) => {
     // 若上游 tenant-context-resolver 已通过 x-site-id header / ?siteId 设置 siteId，跳过域名识别
     if (ctx.state?.siteId) {
+      return await next();
+    }
+    // 上游显式带了 siteId 但查不到：不再按域名/默认站点猜测，避免串到别的租户
+    if (ctx.state?.siteIdRejected) {
       return await next();
     }
 
@@ -65,7 +69,15 @@ const siteResolver: Core.MiddlewareFactory = (config, { strapi }) => {
       }
 
       if (!resolved) {
-        // 回退：取 id 最小的站点作为默认（bootstrap 种子记录 id=1）
+        // 灰度开关：严格模式下 domain 未匹配不再兜底默认站点，避免跨租户串数据
+        const strictConfig = strapi?.config?.get?.("plugin::zhao-common.strictSiteResolution");
+        const strictMode = strictConfig === true || strictConfig === "true" ||
+          (strictConfig == null && process.env.STRICT_SITE_RESOLUTION === "true");
+        if (strictMode) {
+          strapi.log.warn(`[site-resolver] domain "${domain}" 未匹配，严格模式下不兜底`);
+          return await next();
+        }
+        // 兼容模式：取 id 最小的站点作为默认（bootstrap 种子记录 id=1）
         const fallback = await strapi.documents(SITE_CONFIG_UID).findMany({
           sort: { id: "asc" },
           limit: 1,

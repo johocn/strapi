@@ -23,34 +23,6 @@ const adminRoute = (method: Method, path: string, handler: string, permission: s
   },
 });
 
-const userRoute = (method: Method, path: string, handler: string) => ({
-  method,
-  path: `/v1${path}`,
-  handler,
-  config: {
-    auth: false,
-    policies: [
-      "plugin::zhao-auth.is-authenticated",
-      "plugin::zhao-auth.has-channel-scope",
-      "plugin::zhao-auth.has-tenant-access",
-    ],
-  },
-});
-
-const looseUserRoute = (method: Method, path: string, handler: string) => ({
-  method,
-  path: `/v1${path}`,
-  handler,
-  config: {
-    auth: false,
-    policies: [
-      "plugin::zhao-auth.is-authenticated",
-      "plugin::zhao-auth.has-channel-scope",
-      "plugin::zhao-common.has-tenant-access-loose",
-    ],
-  },
-});
-
 const strictUserRoute = (method: Method, path: string, handler: string) => ({
   method,
   path: `/v1${path}`,

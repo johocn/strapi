@@ -29,7 +29,7 @@ function getPluginRoot(plugin: string): string {
   } catch {
     // 兜底：使用 module 对象获取当前文件位置
     try {
-      // @ts-ignore
+      // @ts-expect-error -- 兜底获取当前文件路径，module 可能不存在
       const currentFile = typeof __filename !== 'undefined' ? __filename : module.filename;
       const migrationRunnerDir = path.dirname(String(currentFile));
       const serverDir = path.dirname(migrationRunnerDir);
@@ -95,7 +95,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   },
 
   async runMigration(plugin: string, version: string, name: string, filePath: string, direction: "up" | "down" = "up") {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+     
     const migration = require(filePath);
     const fn = migration[direction];
     if (!fn) {
