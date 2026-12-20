@@ -302,8 +302,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
   /**
    * C端判题：验证答案是否正确
    */
-  async checkAnswer(quizDocumentId: string, userAnswer: string) {
-    const quiz = await strapi.documents(UID).findOne({ documentId: quizDocumentId });
+  async checkAnswer(quizDocumentId: string, userAnswer: string, userId?: number) {
+    const quiz = await strapi.documents(UID).findOne({
+      documentId: quizDocumentId,
+      populate: { lesson: true, course: true },
+    });
     if (!quiz) {
       const e: any = new Error("题目不存在");
       e.code = "QUIZ_015";
@@ -313,8 +316,41 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
     const correctAnswer = quiz.answer || "";
     // 支持多选题：排序后比较
-    const normalize = (ans: string) => ans.split(",").map(s => s.trim()).filter(Boolean).sort().join(",");
+    const normalize = (ans: string) => String(ans || "").split(",").map(s => s.trim()).filter(Boolean).sort().join(",");
     const isCorrect = normalize(userAnswer) === normalize(correctAnswer);
+
+    // 落库本次作答（用户+题目唯一，保留最新结果）：积分结算只认服务端答题记录
+    if (userId) {
+      try {
+        const RECORD_UID = "plugin::zhao-quiz.quiz-record";
+        const existingRecord: any = await strapi.db.query(RECORD_UID).findOne({
+          where: { user: userId, quiz: (quiz as any).id },
+        });
+        if (existingRecord) {
+          await strapi.db.query(RECORD_UID).update({
+            where: { id: existingRecord.id },
+            data: { answer: { value: userAnswer }, isCorrect, submittedAt: new Date() },
+          });
+        } else {
+          await strapi.db.query(RECORD_UID).create({
+            data: {
+              user: userId,
+              quiz: (quiz as any).id,
+              answer: { value: userAnswer },
+              isCorrect,
+              course: (quiz as any).course?.id ?? null,
+              lesson: (quiz as any).lesson?.id ?? null,
+              submittedAt: new Date(),
+              scoringStatus: "auto_graded",
+              mode: "practice",
+              practiceType: "knowledge",
+            },
+          });
+        }
+      } catch (recordErr: any) {
+        strapi.log.warn(`[zhao-quiz] 作答记录写入失败: ${recordErr.message}`);
+      }
+    }
 
     return {
       isCorrect,
@@ -341,7 +377,38 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       throw e;
     }
 
-    const totalPoints = totalEarnedPoints;
+    // 积分结算以服务端答题记录为准，忽略前端上报的 totalEarnedPoints（防止伪造积分）
+    let totalPoints = 0;
+    try {
+      if (lessonDocumentId) {
+        const lessonQuizzes: any[] = await strapi.db.query(UID).findMany({
+          where: { lesson: { documentId: lessonDocumentId } },
+          select: ["id", "points"],
+        });
+        const quizIds = (lessonQuizzes || []).map(q => q.id);
+        if (quizIds.length > 0) {
+          const correctRecords: any[] = await strapi.db
+            .query("plugin::zhao-quiz.quiz-record")
+            .findMany({
+              where: { user: userId, isCorrect: true, quiz: { id: { $in: quizIds } } },
+              populate: ["quiz"],
+            });
+          const seenQuizIds = new Set<number>();
+          for (const rec of correctRecords || []) {
+            const qid = rec.quiz?.id;
+            if (!qid || seenQuizIds.has(qid)) continue;
+            seenQuizIds.add(qid);
+            totalPoints += Number(rec.quiz?.points || 0);
+          }
+          // 上限：该课时题库总分，任何重试都无法突破
+          const capPoints = (lessonQuizzes || []).reduce((sum, q) => sum + Number(q.points || 0), 0);
+          if (totalPoints > capPoints) totalPoints = capPoints;
+        }
+      }
+    } catch (calcErr: any) {
+      strapi.log.warn(`[zhao-quiz] 答题积分结算失败: ${calcErr.message}`);
+      totalPoints = 0;
+    }
 
     if (totalPoints <= 0) {
       return { pointsEarned: 0 };

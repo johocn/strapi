@@ -23,7 +23,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     // 提取 tagGroup 过滤条件，改用 knex 查 join 表（Strapi v5 manyToOne filter 不稳定）
     const tagGroupFilter = filters?.tagGroup;
-    let effectiveFilters = { ...filters };
+    const effectiveFilters = { ...filters };
 
     // siteId 筛选：返回公共标签 + 本站标签
     if (siteId) {

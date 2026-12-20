@@ -103,7 +103,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async checkAnswer(ctx: any) {
     try {
       const { quizDocumentId, userAnswer } = ctx.request.body;
-      const result = await strapi.plugin("zhao-quiz").service("quiz").checkAnswer(quizDocumentId, userAnswer);
+      const result = await strapi.plugin("zhao-quiz").service("quiz").checkAnswer(quizDocumentId, userAnswer, ctx.state.user?.id);
       ctx.body = wrap(result);
     } catch (err: any) {
       ctx.status = err.status || 400;

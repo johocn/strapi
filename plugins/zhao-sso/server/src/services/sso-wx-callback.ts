@@ -92,7 +92,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       case "news":
       case "article": {
         // 多图文（最多 8 条）；旧 article 无 articles 数组时降级为单条
-        let articles: any[] = Array.isArray(rule.articles) && rule.articles.length
+        const articles: any[] = Array.isArray(rule.articles) && rule.articles.length
           ? rule.articles.slice(0, 8)
           : rule.title
             ? [{ title: rule.title, description: rule.desc, pic_url: rule.pic_url, url: rule.link_url }]

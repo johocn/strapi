@@ -21,7 +21,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const page = Number(pagination?.page) || 1;
     const pageSize = Number(pagination?.pageSize) || 25;
 
-    let effectiveFilters = { ...(filters || {}) };
+    const effectiveFilters = { ...(filters || {}) };
 
     if (siteId) {
       const knex = strapi.db.connection;

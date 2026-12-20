@@ -70,7 +70,7 @@ export function isTradingDay(date: Date | string): boolean {
 export function getPreviousTradingDay(currentDate: Date | string, tradingDaysCount: number): Date | null {
   const dateObj = ensureDate(currentDate);
   let count = 0;
-  let checkDate = new Date(dateObj);
+  const checkDate = new Date(dateObj);
 
   while (count < tradingDaysCount) {
     checkDate.setDate(checkDate.getDate() - 1);
@@ -102,7 +102,7 @@ export function getNaturalDays(startDate: Date | string, endDate: Date | string)
  */
 export function getTradingDays(startDate: Date, endDate: Date): Date[] {
   const tradingDays: Date[] = [];
-  let current = new Date(startDate);
+  const current = new Date(startDate);
 
   while (current <= endDate) {
     if (isTradingDay(current)) {

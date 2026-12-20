@@ -90,7 +90,7 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }) => {
         strapi.log.info(`[zhao-sso] SOP template wx config updated: ${t.code}`);
       }
     }
-    let ver = await strapi.db.query(VERSION_UID_ACT).findOne({ where: { code: `${t.code}_v1` } });
+    const ver = await strapi.db.query(VERSION_UID_ACT).findOne({ where: { code: `${t.code}_v1` } });
     if (!ver) {
       await strapi.db.query(VERSION_UID_ACT).create({ data: { template: tpl.id, code: `${t.code}_v1`, name: `${t.name} v1`, status: "active", weight: 1, clickCount: 0, sentCount: 0, successCount: 0 } });
       strapi.log.info(`[zhao-sso] SOP template version seeded: ${t.code}_v1`);

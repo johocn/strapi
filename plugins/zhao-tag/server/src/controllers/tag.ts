@@ -17,7 +17,9 @@ const wrapList = (result: any) => {
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async find(ctx: any) {
     try {
-      ctx.body = wrapList(await strapi.plugin("zhao-tag").service("tag").find(ctx.query));
+      // 注入当前站点上下文：service 据此返回「公共标签 + 本站标签」，避免只按 query 取全站字典
+      const siteId = ctx.query?.siteId || ctx.state?.siteDocumentId;
+      ctx.body = wrapList(await strapi.plugin("zhao-tag").service("tag").find({ ...ctx.query, siteId }));
     } catch (err) {
       ctx.status = (err as any).status || 400;
       ctx.body = { error: (err as Error).message };

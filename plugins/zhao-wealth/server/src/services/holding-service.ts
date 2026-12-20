@@ -40,7 +40,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     const redeemDate = holding.status === 'redeemed' ? holding.redeemDate || buyDate : null;
 
     let buyNav = toNum(holding.buyNav);
-    let navAnchor = redeemDate || buyDate;
+    const navAnchor = redeemDate || buyDate;
     let latestNav: number | null = null;
 
     if (buyNav === null) {
