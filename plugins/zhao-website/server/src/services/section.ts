@@ -9,6 +9,7 @@ const CONTENT_UIDS = [
   "plugin::zhao-website.faq",
   "plugin::zhao-website.product",
   "plugin::zhao-website.download",
+  "plugin::zhao-website.case",
 ];
 
 const DEFAULT_THEME = { mode: "inherit", theme: "amber" };

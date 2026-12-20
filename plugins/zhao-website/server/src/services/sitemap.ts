@@ -1,11 +1,28 @@
 import type { Core } from "@strapi/strapi";
 
-const INDEXABLE_CTS = [
+type IndexableCt = {
+  uid: string;
+  /** 独立详情前缀；null = 走板块内嵌套路径 */
+  pathPrefix: string | null;
+  /** 板块列表类型（courses / cases） */
+  sectionKind?: string;
+  priority: number;
+  imageField: string | null;
+};
+
+const INDEXABLE_CTS: IndexableCt[] = [
   { uid: "plugin::zhao-website.article", pathPrefix: "/articles", priority: 0.7, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.product", pathPrefix: "/products", priority: 0.8, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.case", pathPrefix: "/cases", priority: 0.6, imageField: null },
+  { uid: "plugin::zhao-website.product", pathPrefix: null, sectionKind: "courses", priority: 0.8, imageField: "coverImage" },
+  { uid: "plugin::zhao-website.case", pathPrefix: null, sectionKind: "cases", priority: 0.6, imageField: null },
   { uid: "plugin::zhao-website.tutorial", pathPrefix: "/tutorials", priority: 0.6, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.faq", pathPrefix: "/faqs", priority: 0.5, imageField: null },
+];
+
+/** 板块列表页类型 → 内容 UID（与前台 SectionKind 对齐） */
+const SECTION_KINDS = [
+  { kind: "guides", uid: "plugin::zhao-website.geo-article" },
+  { kind: "blog", uid: "plugin::zhao-website.article" },
+  { kind: "courses", uid: "plugin::zhao-website.product" },
+  { kind: "cases", uid: "plugin::zhao-website.case" },
 ];
 
 /** GEO 文章类型 → 前端静态页路径前缀（strapi-site 路由，无 en 翻译不附加 hreflang） */
@@ -28,9 +45,30 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
 
     urls.push(this._urlEntry(siteUrl, "/", "1.0", "daily", siteConfig?.updatedAt, undefined, hreflangEntries));
 
+    // 板块页：板块首页 + 有内容的类型列表（空列表页前台 noindex，故不收录）
+    const defaultLocale = seoConfig?.defaultLocale || "zh-CN";
+    const sections = await strapi.db.query("plugin::zhao-website.section").findMany({
+      where: { site: siteId, status: true, deletedAt: null, locale: defaultLocale },
+      orderBy: { order: "ASC" },
+    });
+    for (const section of sections) {
+      if (!section.slug) continue;
+      urls.push(this._urlEntry(siteUrl, `/${section.slug}`, "0.8", "weekly", section.updatedAt));
+      for (const { kind, uid } of SECTION_KINDS) {
+        if (excludeTypes.includes(uid.split(".").pop())) continue;
+        const filterService = strapi.plugin("zhao-website").service("content-filter");
+        const where = await filterService.buildWhere(siteId, uid, { section: section.id });
+        const total = await strapi.db.query(uid).count({ where });
+        if (total > 0) {
+          urls.push(this._urlEntry(siteUrl, `/${section.slug}/${kind}`, "0.6", "weekly", section.updatedAt));
+        }
+      }
+    }
+
     for (const ct of INDEXABLE_CTS) {
       if (excludeTypes.includes(ct.uid.split(".").pop())) continue;
       const populate: string[] = [];
+      if (ct.sectionKind) populate.push("section");
       if (ct.imageField) populate.push(ct.imageField);
       const filterService = strapi.plugin("zhao-website").service("content-filter");
       const where = await filterService.buildWhere(siteId, ct.uid);
@@ -40,12 +78,22 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
         populate: populate.length > 0 ? populate : undefined,
       });
       for (const item of items) {
+        if (!item.slug) continue;
+        // 板块内内容（课程/案例）走 /{section}/{kind}/{slug}；无板块时前台无详情页，不收录
+        const path = ct.sectionKind
+          ? item.section?.slug
+            ? `/${item.section.slug}/${ct.sectionKind}/${item.slug}`
+            : null
+          : `${ct.pathPrefix}/${item.slug}`;
+        if (!path) continue;
         const lastmod = item.updatedAt || item.publishedAt;
         const imageUrl = ct.imageField && item[ct.imageField]?.url
           ? `${siteUrl}${item[ct.imageField].url}`
           : undefined;
-        const itemHreflang = this._buildItemHreflang(seoConfig, siteUrl, `${ct.pathPrefix}/${item.slug}`);
-        urls.push(this._urlEntry(siteUrl, `${ct.pathPrefix}/${item.slug}`, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
+        const itemHreflang = ct.sectionKind
+          ? undefined
+          : this._buildItemHreflang(seoConfig, siteUrl, path);
+        urls.push(this._urlEntry(siteUrl, path, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
       }
     }
 

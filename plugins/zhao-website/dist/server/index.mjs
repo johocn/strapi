@@ -194,7 +194,7 @@ const collectionName$j = "zhao_website_cases";
 const info$j = { "singularName": "case", "pluralName": "cases", "displayName": "落地案例" };
 const options$j = { "draftAndPublish": false };
 const pluginOptions$j = { "i18n": { "localized": true }, "content-manager": { "visible": true }, "content-type-builder": { "visible": false } };
-const attributes$j = { "site": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-common.site-config", "required": true, "inversedBy": "website_cases" }, "title": { "type": "string", "maxLength": 200, "required": true, "localized": true }, "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true }, "clientName": { "type": "string", "maxLength": 100, "required": true, "localized": true }, "clientLogo": { "type": "media" }, "clientIndustry": { "type": "string", "maxLength": 50 }, "clientDescription": { "type": "text", "localized": true }, "challenge": { "type": "text", "required": true, "localized": true }, "solution": { "type": "text", "required": true, "localized": true }, "results": { "type": "json", "required": true, "localized": true }, "testimonial": { "type": "text", "localized": true }, "testimonialAuthor": { "type": "string", "maxLength": 50 }, "testimonialTitle": { "type": "string", "maxLength": 100 }, "coverImage": { "type": "media" }, "images": { "type": "media", "multiple": true }, "tags": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-tag.tag", "inversedBy": "website_cases" }, "relatedProducts": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-website.product", "inversedBy": "cases" }, "isFeatured": { "type": "boolean", "default": false }, "viewCount": { "type": "biginteger", "default": 0 }, "seoTitle": { "type": "string", "maxLength": 60, "localized": true }, "seoDescription": { "type": "string", "maxLength": 160, "localized": true }, "allowIndex": { "type": "boolean", "default": true }, "mainEntity": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-website.knowledge-entity", "inversedBy": "caseMainEntities" }, "mentionedEntities": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-website.knowledge-entity", "inversedBy": "caseMentions" }, "structuredData": { "type": "json" }, "status": { "type": "enumeration", "enum": ["draft", "published", "archived"], "default": "draft" }, "publishedAt": { "type": "datetime" }, "deletedAt": { "type": "datetime", "default": null } };
+const attributes$j = { "site": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-common.site-config", "required": true, "inversedBy": "website_cases" }, "title": { "type": "string", "maxLength": 200, "required": true, "localized": true }, "slug": { "type": "uid", "targetField": "title", "required": true, "localized": true }, "clientName": { "type": "string", "maxLength": 100, "required": true, "localized": true }, "clientLogo": { "type": "media" }, "clientIndustry": { "type": "string", "maxLength": 50 }, "clientDescription": { "type": "text", "localized": true }, "challenge": { "type": "text", "required": true, "localized": true }, "solution": { "type": "text", "required": true, "localized": true }, "results": { "type": "json", "required": true, "localized": true }, "testimonial": { "type": "text", "localized": true }, "testimonialAuthor": { "type": "string", "maxLength": 50 }, "testimonialTitle": { "type": "string", "maxLength": 100 }, "coverImage": { "type": "media" }, "images": { "type": "media", "multiple": true }, "tags": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-tag.tag", "inversedBy": "website_cases" }, "relatedProducts": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-website.product", "inversedBy": "cases" }, "isFeatured": { "type": "boolean", "default": false }, "viewCount": { "type": "biginteger", "default": 0 }, "seoTitle": { "type": "string", "maxLength": 60, "localized": true }, "seoDescription": { "type": "string", "maxLength": 160, "localized": true }, "allowIndex": { "type": "boolean", "default": true }, "mainEntity": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-website.knowledge-entity", "inversedBy": "caseMainEntities" }, "mentionedEntities": { "type": "relation", "relation": "manyToMany", "target": "plugin::zhao-website.knowledge-entity", "inversedBy": "caseMentions" }, "structuredData": { "type": "json" }, "status": { "type": "enumeration", "enum": ["draft", "published", "archived"], "default": "draft" }, "publishedAt": { "type": "datetime" }, "deletedAt": { "type": "datetime", "default": null }, "section": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-website.section", "inversedBy": "cases" } };
 const caseCt = {
   kind: kind$j,
   collectionName: collectionName$j,
@@ -460,7 +460,7 @@ const collectionName = "zhao_website_sections";
 const info = { "singularName": "section", "pluralName": "sections", "displayName": "业务板块", "description": "站点下的业务分区（滑雪、温泉等）" };
 const options = { "draftAndPublish": false };
 const pluginOptions = { "i18n": { "localized": true }, "content-manager": { "visible": true }, "content-type-builder": { "visible": false } };
-const attributes = { "site": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-common.site-config", "required": true, "inversedBy": "website_sections" }, "name": { "type": "string", "maxLength": 100, "required": true, "localized": true }, "slug": { "type": "uid", "targetField": "name", "required": true, "localized": true }, "description": { "type": "text", "localized": true }, "icon": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"] }, "cover": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"] }, "themeConfig": { "type": "json", "default": { "mode": "inherit", "theme": "amber" } }, "order": { "type": "integer", "default": 0 }, "status": { "type": "boolean", "default": true }, "seoTitle": { "type": "string", "maxLength": 60, "localized": true }, "seoDescription": { "type": "string", "maxLength": 160, "localized": true }, "deletedAt": { "type": "datetime", "default": null }, "articles": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.article", "mappedBy": "section" }, "geoArticles": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.geo-article", "mappedBy": "section" }, "tutorials": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.tutorial", "mappedBy": "section" }, "faqs": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.faq", "mappedBy": "section" }, "products": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.product", "mappedBy": "section" }, "downloads": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.download", "mappedBy": "section" }, "categories": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.article-category", "mappedBy": "section" } };
+const attributes = { "site": { "type": "relation", "relation": "manyToOne", "target": "plugin::zhao-common.site-config", "required": true, "inversedBy": "website_sections" }, "name": { "type": "string", "maxLength": 100, "required": true, "localized": true }, "slug": { "type": "uid", "targetField": "name", "required": true, "localized": true }, "description": { "type": "text", "localized": true }, "icon": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"] }, "cover": { "type": "media", "multiple": false, "required": false, "allowedTypes": ["images"] }, "themeConfig": { "type": "json", "default": { "mode": "inherit", "theme": "amber" } }, "content": { "type": "json", "default": {}, "localized": true }, "order": { "type": "integer", "default": 0 }, "status": { "type": "boolean", "default": true }, "seoTitle": { "type": "string", "maxLength": 60, "localized": true }, "seoDescription": { "type": "string", "maxLength": 160, "localized": true }, "deletedAt": { "type": "datetime", "default": null }, "articles": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.article", "mappedBy": "section" }, "geoArticles": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.geo-article", "mappedBy": "section" }, "tutorials": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.tutorial", "mappedBy": "section" }, "faqs": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.faq", "mappedBy": "section" }, "products": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.product", "mappedBy": "section" }, "downloads": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.download", "mappedBy": "section" }, "cases": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.case", "mappedBy": "section" }, "categories": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.article-category", "mappedBy": "section" } };
 const section$2 = {
   kind,
   collectionName,
@@ -33565,10 +33565,11 @@ const product = ({ strapi: strapi2 }) => ({
 const UID$e = "plugin::zhao-website.case";
 const caseService = ({ strapi: strapi2 }) => ({
   async find(siteId, query = {}) {
-    const { page = 1, pageSize = 20, tag, status, isFeatured, q } = query;
+    const { page = 1, pageSize = 20, tag, status, isFeatured, q, section: section2 } = query;
     const extra = {};
     if (status) extra.status = status;
     if (isFeatured !== void 0) extra.isFeatured = isFeatured === "true" || isFeatured === true;
+    if (section2) extra.section = await resolveSectionFilter(strapi2, siteId, section2);
     const filterService = strapi2.plugin("zhao-website").service("content-filter");
     const where = await filterService.buildWhere(siteId, UID$e, extra);
     return strapi2.db.query(UID$e).findMany({
@@ -33662,12 +33663,14 @@ const caseService = ({ strapi: strapi2 }) => ({
         images: true,
         mentionedEntities: true,
         relatedProducts: true,
-        structuredData: true
+        structuredData: true,
+        section: true
       }
     });
   },
   async create(siteId, data) {
-    const slug = data.slug || await generateUniqueSlug(strapi2, UID$e, siteId, data.title || "untitled");
+    const prefix = await getSectionSlug(strapi2, siteId, data.section);
+    const slug = data.slug || await generateUniqueSlug(strapi2, UID$e, siteId, data.title || "untitled", void 0, prefix);
     const validation = await firstTruthValidate(siteId, data);
     if (validation.hasError) {
       const e = new Error("内容与第一真值冲突（error 级）");
@@ -33688,8 +33691,9 @@ const caseService = ({ strapi: strapi2 }) => ({
       throw e;
     }
     let updateData = { ...data };
+    const prefix = await getSectionSlug(strapi2, siteId, data.section ?? existing.section);
     if (data.slug && data.slug !== existing.slug) {
-      updateData.slug = await generateUniqueSlug(strapi2, UID$e, siteId, data.slug, documentId);
+      updateData.slug = await generateUniqueSlug(strapi2, UID$e, siteId, data.slug, documentId, prefix);
     }
     if (data.status && isValidStatus(data.status)) {
       updateData = applyStatusChange(updateData, data.status);
@@ -36625,10 +36629,15 @@ const llmsTxt = ({ strapi: strapi2 }) => ({
 });
 const INDEXABLE_CTS = [
   { uid: "plugin::zhao-website.article", pathPrefix: "/articles", priority: 0.7, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.product", pathPrefix: "/products", priority: 0.8, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.case", pathPrefix: "/cases", priority: 0.6, imageField: null },
-  { uid: "plugin::zhao-website.tutorial", pathPrefix: "/tutorials", priority: 0.6, imageField: "coverImage" },
-  { uid: "plugin::zhao-website.faq", pathPrefix: "/faqs", priority: 0.5, imageField: null }
+  { uid: "plugin::zhao-website.product", pathPrefix: null, sectionKind: "courses", priority: 0.8, imageField: "coverImage" },
+  { uid: "plugin::zhao-website.case", pathPrefix: null, sectionKind: "cases", priority: 0.6, imageField: null },
+  { uid: "plugin::zhao-website.tutorial", pathPrefix: "/tutorials", priority: 0.6, imageField: "coverImage" }
+];
+const SECTION_KINDS = [
+  { kind: "guides", uid: "plugin::zhao-website.geo-article" },
+  { kind: "blog", uid: "plugin::zhao-website.article" },
+  { kind: "courses", uid: "plugin::zhao-website.product" },
+  { kind: "cases", uid: "plugin::zhao-website.case" }
 ];
 const GEO_TYPE_PREFIX = {
   "geo-article": "/geo-article",
@@ -36645,9 +36654,28 @@ const sitemap = ({ strapi: strapi2 }) => ({
     const urls = [];
     const hreflangEntries = this._buildHreflangEntries(seoConfig2, siteUrl);
     urls.push(this._urlEntry(siteUrl, "/", "1.0", "daily", siteConfig?.updatedAt, void 0, hreflangEntries));
+    const defaultLocale = seoConfig2?.defaultLocale || "zh-CN";
+    const sections = await strapi2.db.query("plugin::zhao-website.section").findMany({
+      where: { site: siteId, status: true, deletedAt: null, locale: defaultLocale },
+      orderBy: { order: "ASC" }
+    });
+    for (const section2 of sections) {
+      if (!section2.slug) continue;
+      urls.push(this._urlEntry(siteUrl, `/${section2.slug}`, "0.8", "weekly", section2.updatedAt));
+      for (const { kind: kind2, uid } of SECTION_KINDS) {
+        if (excludeTypes.includes(uid.split(".").pop())) continue;
+        const filterService = strapi2.plugin("zhao-website").service("content-filter");
+        const where = await filterService.buildWhere(siteId, uid, { section: section2.id });
+        const total = await strapi2.db.query(uid).count({ where });
+        if (total > 0) {
+          urls.push(this._urlEntry(siteUrl, `/${section2.slug}/${kind2}`, "0.6", "weekly", section2.updatedAt));
+        }
+      }
+    }
     for (const ct of INDEXABLE_CTS) {
       if (excludeTypes.includes(ct.uid.split(".").pop())) continue;
       const populate2 = [];
+      if (ct.sectionKind) populate2.push("section");
       if (ct.imageField) populate2.push(ct.imageField);
       const filterService = strapi2.plugin("zhao-website").service("content-filter");
       const where = await filterService.buildWhere(siteId, ct.uid);
@@ -36657,10 +36685,13 @@ const sitemap = ({ strapi: strapi2 }) => ({
         populate: populate2.length > 0 ? populate2 : void 0
       });
       for (const item of items) {
+        if (!item.slug) continue;
+        const path = ct.sectionKind ? item.section?.slug ? `/${item.section.slug}/${ct.sectionKind}/${item.slug}` : null : `${ct.pathPrefix}/${item.slug}`;
+        if (!path) continue;
         const lastmod = item.updatedAt || item.publishedAt;
         const imageUrl = ct.imageField && item[ct.imageField]?.url ? `${siteUrl}${item[ct.imageField].url}` : void 0;
-        const itemHreflang = this._buildItemHreflang(seoConfig2, siteUrl, `${ct.pathPrefix}/${item.slug}`);
-        urls.push(this._urlEntry(siteUrl, `${ct.pathPrefix}/${item.slug}`, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
+        const itemHreflang = ct.sectionKind ? void 0 : this._buildItemHreflang(seoConfig2, siteUrl, path);
+        urls.push(this._urlEntry(siteUrl, path, String(ct.priority), "weekly", lastmod, imageUrl, itemHreflang));
       }
     }
     if (!excludeTypes.includes("geo-article")) {
@@ -37435,7 +37466,8 @@ const CONTENT_UIDS = [
   "plugin::zhao-website.tutorial",
   "plugin::zhao-website.faq",
   "plugin::zhao-website.product",
-  "plugin::zhao-website.download"
+  "plugin::zhao-website.download",
+  "plugin::zhao-website.case"
 ];
 const DEFAULT_THEME = { mode: "inherit", theme: "amber" };
 const section = ({ strapi: strapi2 }) => ({

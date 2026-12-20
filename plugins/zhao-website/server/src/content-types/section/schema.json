@@ -30,6 +30,11 @@
       "type": "json",
       "default": { "mode": "inherit", "theme": "amber" }
     },
+    "content": {
+      "type": "json",
+      "default": {},
+      "localized": true
+    },
     "order": { "type": "integer", "default": 0 },
     "status": { "type": "boolean", "default": true },
     "seoTitle": { "type": "string", "maxLength": 60, "localized": true },
@@ -41,6 +46,7 @@
     "faqs": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.faq", "mappedBy": "section" },
     "products": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.product", "mappedBy": "section" },
     "downloads": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.download", "mappedBy": "section" },
+    "cases": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.case", "mappedBy": "section" },
     "categories": { "type": "relation", "relation": "oneToMany", "target": "plugin::zhao-website.article-category", "mappedBy": "section" }
   }
 }
